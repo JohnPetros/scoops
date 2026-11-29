@@ -55,6 +55,11 @@ RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN,required=fals
 
 FROM base AS runtime
 
+# Coolify's health check runs curl inside the container.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends curl \
+  && rm -rf /var/lib/apt/lists/*
+
 ARG VITE_SCOOPS_SERVER_APP_URL
 
 ENV NODE_ENV=production
