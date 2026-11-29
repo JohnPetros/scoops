@@ -67,6 +67,10 @@ The release branch is the only other allowed shape:
 release/vX.Y.Z
 ```
 
+A Spec delivery branch uses only `feat/`, `fix/` or `chore/`, as
+[`prompts/conclude-spec-prompt.md`](prompts/conclude-spec-prompt.md) requires;
+the other categories are for direct changes outside the Spec workflow.
+
 Use only lowercase letters, numbers, `/` and `-`, keep the name tied to one
 intent, and do not use `main` or `production` as the category. There are no
 `hotfix/*` branches: an urgent production fix is a regular `fix/*` branch from
@@ -137,9 +141,12 @@ Open or update the PR against `main` with `gh`, following
 
 ### 6. Review and merge
 
-Fix CI failures and review comments until the PR is mergeable, with
+Fix CI failures and review comments until the PR is mergeable. Resolve review
+comments with
 [`prompts/resolve-pr-feedback-prompt.md`](prompts/resolve-pr-feedback-prompt.md).
-Merge into `main` only when the scope is reviewed, every actionable comment is
+On a Spec delivery, CI failures go through
+[`prompts/conclude-spec-prompt.md`](prompts/conclude-spec-prompt.md), which owns
+the final CI gate and calls `implement-spec` for corrections. Merge into `main` only when the scope is reviewed, every actionable comment is
 resolved, the required CI passes, the branch has no conflicts with `main`, and
 any skipped validation or known risk is written in the PR.
 
@@ -216,23 +223,29 @@ releases never deploy at the same time.
 
 ### Correcting an open release PR
 
-Keep the release PR open when a problem is found before the merge.
+The version lives in both the PR title and the branch name, and
+`create-release.yml` requires them to match. Only the first two problems below
+can be fixed on the open release PR.
 
-| Problem                                 | Action                                                                                                               |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Wrong title, version or description     | Edit the same release PR                                                                                             |
-| Transient GitHub Actions failure        | Rerun the failed workflow                                                                                            |
-| Code defect or missing functionality    | Fix it through a `fix/*` or `feat/*` PR into `main`, then cut a new release branch from the new `origin/main` SHA |
+| Problem                                       | Action                                                                                                                                                                   |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Wrong description, or a title that does not match a correct branch | Edit the same release PR                                                                                                                                  |
+| Transient GitHub Actions failure              | Rerun the failed workflow                                                                                                                                                |
+| Wrong version                                 | Close the release PR, then open a new one from a new `release/vX.Y.Z` branch cut at the intended `origin/main` SHA                                                     |
+| Code defect or missing functionality          | Fix it through a PR into `main`. Then close the release PR and, with approval, delete its branch, and cut the release branch again from the new `origin/main` SHA |
 
-Never commit to `release/vX.Y.Z` or to `production` to repair a release, and do
-not merge while CI or review is pending.
+Closing the old release PR keeps a superseded snapshot from being merged into
+`production`, and deleting its branch lets the same version be cut again. Never
+commit to `release/vX.Y.Z` or to `production` to repair a release, and do not
+merge while CI or review is pending.
 
 ### After the merge
 
 A defect found in production is fixed through `main` and shipped as a new patch
 release, for example `v1.2.0 -> v1.2.1`. To redeploy or roll back without a new
 release, run `server-app-cd.yml` or `web-app-cd.yml` by hand with
-`environment: production` and the previous tag as `ref`. A rollback does not undo
+`environment: production`: use the current release tag as `ref` to redeploy it,
+and the previous release tag only to roll back. A rollback does not undo
 migrations, so a migration that cannot run backwards needs a forward fix.
 
 ---
