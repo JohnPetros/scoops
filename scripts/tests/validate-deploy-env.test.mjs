@@ -10,7 +10,6 @@ import { promisify } from 'node:util'
 const run = promisify(execFile)
 const SCRIPT = fileURLToPath(new URL('../validate-deploy-env.mjs', import.meta.url))
 const RELEASE_SHA = 'a'.repeat(40)
-const SECRET = 's'.repeat(32)
 
 const VALID_WEB_ENV = {
   SCOOPS_WEB_APP_MODE: 'stg',
@@ -25,16 +24,15 @@ const VALID_WEB_ENV = {
   PORT: '8080',
 }
 
+// What the server workflow writes: its fixed settings, without the app secrets
+// that live only in Coolify.
 const VALID_SERVER_ENV = {
-  DATABASE_URL: 'postgresql://user:password@db.scoops.test:5432/postgres',
   SCOOPS_SERVER_APP_MODE: 'stg',
   SCOOPS_SERVER_APP_URL: 'https://web-staging.scoops.test',
   SCOOPS_WEB_APP_URL: 'https://web-staging.scoops.test',
-  BETTER_AUTH_SECRET: SECRET,
-  SCOOPS_PDV_PREVIEW_TOKEN_SECRET: SECRET,
   SCOOPS_EMAIL_PROVIDER: 'resend',
-  RESEND_API_KEY: 're_test',
   SCOOPS_EMAIL_SENDER: 'no-reply@scoops.test',
+  INNGEST_DEV: '0',
   SENTRY_DSN: '',
   PORT: '8080',
 }
@@ -71,20 +69,17 @@ test('accepts a complete staging web env file', async () => {
   assert.equal(result.ok, true, result.output)
 })
 
-test('names the renamed and missing settings of a stale web env file', async () => {
-  const { SCOOPS_SERVER_APP_URL: _, ...staleEnv } = VALID_WEB_ENV
+test('names missing and insecure web settings without printing their values', async () => {
   const result = await validate('web', {
-    ...staleEnv,
-    SCOOPS_SERVER_PROXY_URL: 'https://old-server.herokuapp.test',
+    ...VALID_WEB_ENV,
+    SCOOPS_SERVER_APP_URL: '',
+    VITE_SCOOPS_SERVER_APP_URL: 'http://web-staging.scoops.test',
   })
 
   assert.equal(result.ok, false)
-  assert.match(
-    result.output,
-    /SCOOPS_SERVER_PROXY_URL was renamed to SCOOPS_SERVER_APP_URL/u,
-  )
   assert.match(result.output, /SCOOPS_SERVER_APP_URL is required/u)
-  assert.doesNotMatch(result.output, /herokuapp/u)
+  assert.match(result.output, /VITE_SCOOPS_SERVER_APP_URL must be an https URL/u)
+  assert.doesNotMatch(result.output, /web-staging\.scoops\.test/u)
 })
 
 test('reports web schema issues under their env setting names', async () => {
@@ -116,31 +111,32 @@ test('requires a Sentry DSN for production web builds', async () => {
   assert.match(result.output, /VITE_SENTRY_DSN: Sentry DSN is required in production/u)
 })
 
-test('accepts a complete staging server env file', async () => {
+test('accepts a staging server env file without the Coolify-held secrets', async () => {
   const result = await validate('server', VALID_SERVER_ENV)
 
   assert.equal(result.ok, true, result.output)
+  assert.doesNotMatch(result.output, /BETTER_AUTH_SECRET|RESEND_API_KEY/u)
 })
 
 test('requires server settings whose schema defaults are local', async () => {
-  const { DATABASE_URL: _, ...env } = VALID_SERVER_ENV
+  const { SCOOPS_SERVER_APP_URL: _, ...env } = VALID_SERVER_ENV
   const result = await validate('server', {
     ...env,
     SCOOPS_WEB_APP_URL: 'http://127.0.0.1:4000',
   })
 
   assert.equal(result.ok, false)
-  assert.match(result.output, /DATABASE_URL is required/u)
+  assert.match(result.output, /SCOOPS_SERVER_APP_URL is required/u)
   assert.match(result.output, /SCOOPS_WEB_APP_URL must be an https URL/u)
 })
 
-test('reports server schema issues without printing secret values', async () => {
+test('reports issues of the server settings it holds without printing values', async () => {
   const result = await validate('server', {
     ...VALID_SERVER_ENV,
-    BETTER_AUTH_SECRET: 'too-short-secret',
+    SCOOPS_EMAIL_SENDER: 'not-an-email-address',
   })
 
   assert.equal(result.ok, false)
-  assert.match(result.output, /BETTER_AUTH_SECRET: /u)
-  assert.doesNotMatch(result.output, /too-short-secret/u)
+  assert.match(result.output, /SCOOPS_EMAIL_SENDER: /u)
+  assert.doesNotMatch(result.output, /not-an-email-address/u)
 })

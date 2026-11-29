@@ -1,5 +1,5 @@
-// Validates a deploy env file against the app's real environment schema, so a
-// bad or stale env file fails with named settings before it reaches Coolify.
+// Validates the env file a deploy writes against the app's real environment
+// schema, so missing or invalid settings fail by name before reaching Coolify.
 // Usage:
 //   node --experimental-strip-types scripts/validate-deploy-env.mjs \
 //     <server|web> <env-file> --mode <stg|prod> --release-sha <sha>
@@ -22,12 +22,7 @@ const SCHEMA_MODULES = {
 
 // Settings whose schema defaults point at local services, so a deploy must set them.
 const REQUIRED_SETTINGS = {
-  server: [
-    'DATABASE_URL',
-    'SCOOPS_SERVER_APP_MODE',
-    'SCOOPS_SERVER_APP_URL',
-    'SCOOPS_WEB_APP_URL',
-  ],
+  server: ['SCOOPS_SERVER_APP_MODE', 'SCOOPS_SERVER_APP_URL', 'SCOOPS_WEB_APP_URL'],
   web: [
     'SCOOPS_WEB_APP_MODE',
     'VITE_SCOOPS_WEB_APP_MODE',
@@ -47,10 +42,10 @@ const MODE_SETTINGS = {
   web: ['SCOOPS_WEB_APP_MODE', 'VITE_SCOOPS_WEB_APP_MODE'],
 }
 
-const RENAMED_SETTINGS = {
-  server: {},
-  web: { SCOOPS_SERVER_PROXY_URL: 'SCOOPS_SERVER_APP_URL' },
-}
+// Server secrets live only in Coolify, so the server file holds a subset of its
+// schema and only issues about the settings it contains apply. The web file is
+// complete, because the web build reads every setting from the workflow.
+const PARTIAL_APPS = new Set(['server'])
 
 // The Vite config maps these settings onto the browser schema the same way.
 const BROWSER_SETTING_NAMES = {
@@ -68,19 +63,12 @@ export function validateDeployEnv({ app, env, mode, releaseSha, schema }) {
   if (!SCHEMA_MODULES[app]) throw new Error(`Unknown app: ${app}`)
 
   return [
-    ...findRenamedSettings(app, env),
     ...findMissingSettings(app, env),
     ...findModeMismatches(app, env, mode),
     ...findInsecureUrls(app, env),
     ...(app === 'web' ? findWebMismatches(env, releaseSha) : []),
     ...findSchemaIssues(app, env, releaseSha, schema),
   ]
-}
-
-function findRenamedSettings(app, env) {
-  return Object.entries(RENAMED_SETTINGS[app])
-    .filter(([oldName]) => oldName in env)
-    .map(([oldName, newName]) => `${oldName} was renamed to ${newName}`)
 }
 
 function findMissingSettings(app, env) {
@@ -128,11 +116,14 @@ function findSchemaIssues(app, env, releaseSha, schema) {
   const result = schema.safeParse(input)
   if (result.success) return []
 
-  return result.error.issues.map(({ path, message }) => {
-    const key = String(path[0] ?? '')
-    const name = app === 'web' ? (BROWSER_SETTING_NAMES[key] ?? key) : key
-    return `${name || 'environment'}: ${message}`
-  })
+  return result.error.issues
+    .map(({ path, message }) => {
+      const key = String(path[0] ?? '')
+      const name = app === 'web' ? (BROWSER_SETTING_NAMES[key] ?? key) : key
+      return { name, message }
+    })
+    .filter(({ name }) => !PARTIAL_APPS.has(app) || name in env)
+    .map(({ name, message }) => `${name || 'environment'}: ${message}`)
 }
 
 function toBrowserEnv(env) {

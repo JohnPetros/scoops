@@ -60,6 +60,20 @@ jobs:
       COOLIFY_URL: ${{ vars.COOLIFY_URL }}
       COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
       COOLIFY_APP_UUID: ${{ vars.COOLIFY_WEB_APP_UUID }}
+      # Web settings. The browser calls its own origin, and Nitro proxies
+      # /api/auth and /api/server to SCOOPS_SERVER_APP_URL.
+      SCOOPS_WEB_APP_MODE: ${{ inputs.environment == 'production' && 'prod' || 'stg' }}
+      VITE_SCOOPS_WEB_APP_MODE: ${{ inputs.environment == 'production' && 'prod' || 'stg' }}
+      VITE_SCOOPS_SERVER_APP_URL: ${{ inputs.environment == 'production' && 'https://scoops.com.br' || 'https://web-staging.scoops.com.br' }}
+      VITE_SCOOPS_SERVER_API_PREFIX: /api/server
+      SCOOPS_SERVER_APP_URL: ${{ inputs.environment == 'production' && 'https://server.scoops.com.br' || 'https://server-staging.scoops.com.br' }}
+      # Only production reports to Sentry.
+      SENTRY_DSN: ${{ inputs.environment == 'production' && secrets.SENTRY_WEB_PRODUCTION_DSN || '' }}
+      VITE_SENTRY_DSN: ${{ inputs.environment == 'production' && secrets.SENTRY_WEB_PRODUCTION_DSN || '' }}
+      VITE_POSTHOG_ENABLED: ${{ vars.VITE_POSTHOG_ENABLED || 'false' }}
+      VITE_POSTHOG_PROJECT_TOKEN: ${{ vars.VITE_POSTHOG_PROJECT_TOKEN }}
+      VITE_POSTHOG_API_HOST: ${{ vars.VITE_POSTHOG_API_HOST }}
+      PORT: "8080"
 
     steps:
       - name: Checkout revision
@@ -72,7 +86,6 @@ jobs:
           SENTRY_ORG: ${{ inputs.environment == 'production' && secrets.SENTRY_ORG || '' }}
           SENTRY_PROJECT: ${{ inputs.environment == 'production' && secrets.SENTRY_WEB_PRODUCTION_PROJECT || '' }}
           SENTRY_AUTH_TOKEN: ${{ inputs.environment == 'production' && secrets.SENTRY_AUTH_TOKEN || '' }}
-          SENTRY_WEB_DSN: ${{ inputs.environment == 'production' && secrets.SENTRY_WEB_PRODUCTION_DSN || '' }}
         run: |
           case "$TARGET_ENVIRONMENT" in
             staging|production) ;;
@@ -84,6 +97,8 @@ jobs:
             echo "RELEASE_SHA=$release_sha"
             echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/scoops-web"
             echo "IMAGE_TAG=$TARGET_MODE-$release_sha"
+            echo "SCOOPS_RELEASE_SHA=$release_sha"
+            echo "VITE_SCOOPS_RELEASE_SHA=$release_sha"
           } >> "$GITHUB_ENV"
           test -n "$COOLIFY_URL"
           test -n "$COOLIFY_API_TOKEN"
@@ -93,7 +108,7 @@ jobs:
             test -n "$SENTRY_ORG"
             test -n "$SENTRY_PROJECT"
             test -n "$SENTRY_AUTH_TOKEN"
-            test -n "$SENTRY_WEB_DSN"
+            test -n "$SENTRY_DSN"
           fi
 
       - name: Set up pnpm
@@ -110,23 +125,28 @@ jobs:
       - name: Install env validation dependencies
         run: pnpm install --frozen-lockfile --filter @scoops/validation
 
-      - name: Load and sync web environment
+      - name: Sync web environment
         env:
-          WEB_ENV_FILE: ${{ secrets[inputs.environment == 'production' && 'SCOOPS_WEB_APP_PRODUCTION_ENV' || 'SCOOPS_WEB_APP_STAGING_ENV'] }}
-          SENTRY_WEB_DSN: ${{ inputs.environment == 'production' && secrets.SENTRY_WEB_PRODUCTION_DSN || '' }}
+          RUNTIME_SETTINGS: >-
+            SCOOPS_WEB_APP_MODE VITE_SCOOPS_WEB_APP_MODE VITE_SCOOPS_SERVER_APP_URL
+            VITE_SCOOPS_SERVER_API_PREFIX SCOOPS_SERVER_APP_URL SENTRY_DSN
+            VITE_SENTRY_DSN SCOOPS_RELEASE_SHA VITE_SCOOPS_RELEASE_SHA
+            VITE_POSTHOG_ENABLED VITE_POSTHOG_PROJECT_TOKEN VITE_POSTHOG_API_HOST PORT
         run: |
-          test -n "$WEB_ENV_FILE"
           env_file="$RUNNER_TEMP/web.env"
-          printf '%s' "$WEB_ENV_FILE" > "$env_file"
-          printf '\nSCOOPS_RELEASE_SHA=%s\nVITE_SCOOPS_RELEASE_SHA=%s\nPORT=8080\n' \
-            "$RELEASE_SHA" "$RELEASE_SHA" >> "$env_file"
-          # Staging gets empty DSNs so it never reports to Sentry, even if its env file sets one.
-          printf 'SENTRY_DSN=%s\nVITE_SENTRY_DSN=%s\n' "$SENTRY_WEB_DSN" "$SENTRY_WEB_DSN" >> "$env_file"
-          chmod 600 "$env_file"
-          # Fail on a stale or incomplete env file before anything reaches Coolify.
+          install -m 600 /dev/null "$env_file"
+          for name in $RUNTIME_SETTINGS; do
+            value="${!name}"
+            if [[ "$value" == *$'\n'* ]]; then
+              echo "$name must be a single line." >&2
+              exit 1
+            fi
+            printf "%s='%s'\n" "$name" "$value" >> "$env_file"
+          done
+          # Fail on missing or invalid settings before anything reaches Coolify.
           node --experimental-strip-types scripts/validate-deploy-env.mjs web "$env_file" \
             --mode "$TARGET_MODE" --release-sha "$RELEASE_SHA"
-          node scripts/coolify-deploy.mjs sync-env "$env_file" "$COOLIFY_APP_UUID" "$GITHUB_ENV"
+          node scripts/coolify-deploy.mjs sync-env "$env_file" "$COOLIFY_APP_UUID"
 
       - name: Authenticate with GitHub Container Registry
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
@@ -156,9 +176,9 @@ jobs:
             --build-arg "VITE_SCOOPS_WEB_APP_MODE=$VITE_SCOOPS_WEB_APP_MODE" \
             --build-arg "VITE_SENTRY_DSN=$VITE_SENTRY_DSN" \
             --build-arg "VITE_SCOOPS_RELEASE_SHA=$VITE_SCOOPS_RELEASE_SHA" \
-            --build-arg "VITE_POSTHOG_ENABLED=${VITE_POSTHOG_ENABLED:-false}" \
-            --build-arg "VITE_POSTHOG_PROJECT_TOKEN=${VITE_POSTHOG_PROJECT_TOKEN:-}" \
-            --build-arg "VITE_POSTHOG_API_HOST=${VITE_POSTHOG_API_HOST:-}" \
+            --build-arg "VITE_POSTHOG_ENABLED=$VITE_POSTHOG_ENABLED" \
+            --build-arg "VITE_POSTHOG_PROJECT_TOKEN=$VITE_POSTHOG_PROJECT_TOKEN" \
+            --build-arg "VITE_POSTHOG_API_HOST=$VITE_POSTHOG_API_HOST" \
             --build-arg "SCOOPS_SERVER_APP_URL=$SCOOPS_SERVER_APP_URL" \
             --tag "$IMAGE_NAME:$IMAGE_TAG" \
             --file apps/web/Dockerfile \

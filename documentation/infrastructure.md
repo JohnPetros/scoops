@@ -41,26 +41,42 @@ side effects.
 [`web-app-cd.yml`](../.github/workflows/web-app-cd.yml) deploy both
 environments. Each run builds a Docker image, pushes it to GitHub Container
 Registry as `ghcr.io/johnpetros/scoops-{server,web}:<mode>-<sha>` (`stg` or
-`prod`), syncs the environment's env file from its repository secret to the
-Coolify application, and deploys that image tag through the Coolify API with
+`prod`), syncs the app's runtime settings to the Coolify application, and
+deploys that image tag through the Coolify API with
 [`scripts/coolify-deploy.mjs`](../scripts/coolify-deploy.mjs). The server
 workflow first runs the image's `release` target, which applies Drizzle
 migrations, so the schema is current before the new version starts.
-Before the sync, [`scripts/validate-deploy-env.mjs`](../scripts/validate-deploy-env.mjs)
-checks the env file against the app's schema from `@scoops/validation`, so a
-stale or incomplete secret fails with the names of the settings to fix and
-never reaches Coolify.
+Settings that are not secret, such as modes, domains, the API prefix and the
+email sender, are fixed per environment in each workflow. The workflow writes
+them to an env file and, before the sync,
+[`scripts/validate-deploy-env.mjs`](../scripts/validate-deploy-env.mjs) checks
+that file against the app's schema from `@scoops/validation`, so an invalid
+setting fails by name and never reaches Coolify. To add one, add it to the
+workflow's `RUNTIME_SETTINGS` list and to the job or step `env`.
+
+App secrets live only in Coolify, in each server application's environment
+variables: `DATABASE_URL`, `DATABASE_LISTENER_URL` (optional),
+`BETTER_AUTH_SECRET`, `SCOOPS_PDV_PREVIEW_TOKEN_SECRET`, `RESEND_API_KEY`,
+`INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`. The sync upserts only the
+workflow's settings, so it leaves them in place, and rotating one takes a
+Coolify restart rather than a deploy. The server checks its environment at
+startup, so a missing secret fails the health check and Coolify keeps the
+running version. The web app has no runtime secrets.
 
 | | Staging | Production |
 | --- | --- | --- |
 | Trigger | Matching pushes to `main` | Merge of a release PR into `production` |
 | Image tag | `stg-<sha>` | `prod-<sha>` |
-| Env file secrets | `SCOOPS_SERVER_APP_STAGING_ENV`, `SCOOPS_WEB_APP_STAGING_ENV` | `SCOOPS_SERVER_APP_PRODUCTION_ENV`, `SCOOPS_WEB_APP_PRODUCTION_ENV` |
-| Sentry | None: staging builds skip the source-map upload and deploy with empty DSNs | `SENTRY_SERVER_PRODUCTION_PROJECT`, `SENTRY_WEB_PRODUCTION_PROJECT`, `SENTRY_WEB_PRODUCTION_DSN`; the server DSN is in its env file |
+| Web origin | `https://web-staging.scoops.com.br` | `https://scoops.com.br` |
+| Server origin | `https://server-staging.scoops.com.br` | `https://server.scoops.com.br` |
+| Sentry | None: staging builds skip the source-map upload and deploy with empty DSNs | `SENTRY_SERVER_PRODUCTION_PROJECT`, `SENTRY_WEB_PRODUCTION_PROJECT`, `SENTRY_SERVER_PRODUCTION_DSN`, `SENTRY_WEB_PRODUCTION_DSN` |
 
 Each GitHub environment (`staging`, `production`) holds the variables
-`COOLIFY_URL`, `COOLIFY_SERVER_APP_UUID` and `COOLIFY_WEB_APP_UUID`, and may hold
-its own `COOLIFY_API_TOKEN` secret, which overrides the repository one. Both
+`COOLIFY_URL`, `COOLIFY_SERVER_APP_UUID` and `COOLIFY_WEB_APP_UUID`, optionally
+`VITE_POSTHOG_ENABLED`, `VITE_POSTHOG_PROJECT_TOKEN` and `VITE_POSTHOG_API_HOST`,
+and the secret `DATABASE_URL`, the only app secret CD uses, because migrations
+run on the runner. It may also hold its own `COOLIFY_API_TOKEN` secret, which
+overrides the repository one. Both
 workflows can also be started by hand for either environment, with an optional
 ref such as a release tag, to redeploy or roll back.
 
