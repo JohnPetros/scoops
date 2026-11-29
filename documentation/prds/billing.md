@@ -8,22 +8,31 @@ establishment's commercial lifecycle, integrates recurring charges with Asaas,
 issues tax documents, and applies commercial blocking or reactivation from the
 confirmed subscription state.
 
-Billing covers only the monthly fee for using Scoops. Payments made by an
-establishment's customers, POS payment methods, cash operations, sales
-reconciliation and tax documents for customer orders remain outside this
-module.
+Billing covers only what an establishment pays to use Scoops: the monthly plan
+fee, the prorated difference of a plan upgrade and the invoice overage of
+`Scoops Fiscal`. Payments made by an establishment's customers, POS payment
+methods, cash operations, sales reconciliation and the issuance of tax documents
+for customer orders remain outside this module; PDV owns that issuance, and
+Billing only sells, enables and meters it through the `Scoops Fiscal` plan.
 
 ### Confirmed commercial offer
 
-- **Plan:** `Complete Scoops`.
-- **Price:** R$79.90 per month, taxes included.
+| | `Scoops Completo` | `Scoops Fiscal` |
+|---|---|---|
+| **Price** | R$99.90 per month, taxes included | R$199.90 per month, taxes included |
+| **Scope** | All Scoops features | All `Scoops Completo` features plus NFC-e and NF-e issuance for the establishment's own sales |
+| **Invoice quota** | Not applicable | 1,000 issued invoices per billing cycle |
+| **Beyond the quota** | Not applicable | R$0.10 per additional issued invoice, charged after the cycle closes |
+
 - **Frequency:** exclusively monthly.
-- **Scope:** all Scoops features.
-- **Limits:** unlimited users, products, orders and movements.
-- **Additional fees:** no implementation, membership, cancellation fees,
-  user, volume or payment method.
-- **Trial:** 14 days free, without advance payment and with access
-  integral.
+- **Limits:** unlimited users, products, orders and movements in both plans.
+- **Additional fees:** no implementation, membership, cancellation, user or
+  payment-method fees; the `Scoops Fiscal` invoice overage is the only
+  usage-based charge.
+- **Trial:** 14 days free with all `Scoops Completo` features, without advance
+  payment; invoicing requires a paid `Scoops Fiscal` subscription.
+- **Availability:** `Scoops Fiscal` is offered only after PDV invoicing is
+  available.
 - **Payment methods:** credit card and Pix Automatic.
 - **Provider:** Asaas.
 
@@ -37,10 +46,16 @@ lack a clear way to subscribe, update payment details, review charges, obtain
 tax documents, cancel or recover access after a payment failure.
 
 The opportunity is to convert establishments that try Scoops into paying
-subscribers through one predictable, self-service offer: a full trial without a
-payment method, one unlimited monthly plan, recurring card or Automatic Pix
+subscribers through a predictable, self-service offer: a trial without a
+payment method, an unlimited monthly plan, recurring card or Automatic Pix
 payments, a seven-day recovery period after payment failure, and reactivation
 without immediate loss of operational data.
+
+Establishments that must issue NFC-e for their own sales also need tax
+invoicing, which carries a per-invoice provider cost. A second plan,
+`Scoops Fiscal`, lets those establishments add invoicing without raising the
+price for establishments that do not need it, while the invoice quota and
+overage keep the plan sustainable at any sales volume.
 
 The Brazilian market combines limited free versions, temporary trials,
 feature-tiered plans and assisted contracting. Scoops is differentiated by a
@@ -67,11 +82,14 @@ cycle in its [April and May 2026 changelog](https://docs.abacatepay.com/pages/ch
 No unequivocal public documentation of Automatic Pix was identified for Appmax
 in the sources consulted.
 
-Source-based inference: the R$79.90 price places Scoops within the range of
-entry-level paid plans in the comparison above, while vertical specialization in
-production, stock and sale of ice cream and açaí supports its value. A single
-unlimited offer also reduces comparison effort and avoids incentives to share accounts or interrupt
-operations because of user or volume limits.
+Source-based inference: the R$99.90 `Scoops Completo` price matches the top of
+Kyte's published range and stays below Saipos' entry price in the comparison
+above, while vertical specialization in production, stock and sale of ice cream
+and açaí supports its value. An unlimited plan also reduces comparison effort
+and avoids incentives to share accounts or interrupt operations because of user
+or volume limits. At R$199.90, `Scoops Fiscal` stays below the R$219.90 starting
+price that Saipos publishes for ice cream shops, the competitor in the
+comparison whose features include tax issuance.
 
 ---
 
@@ -96,8 +114,8 @@ commercial.
 - Ice cream shop operators, who cannot view prices, subscriptions,
   charges or tax data.
 - Chains that need to hire several ice cream shops under a single contract.
-- Customers requiring an annual plan, negotiated price, add-ons, or per-month billing
-  consumption.
+- Customers requiring an annual plan, negotiated price, add-ons, or
+  consumption-based billing other than the `Scoops Fiscal` invoice overage.
 - Customers looking to process payments for POS sales in Billing.
 
 ### Context of use
@@ -110,12 +128,16 @@ commercial.
   chargeback.
 - Consultation of charges, receipts and NFS-e.
 - Cancellation, withdrawal from cancellation, refund or reactivation.
+- Upgrade to `Scoops Fiscal` when the establishment must issue invoices, or
+  downgrade to `Scoops Completo` when it no longer needs them.
+- Monitoring the cycle's invoice usage and expected overage.
 - Future operational retention and disposal after the retention period; no
   customer-facing deletion action is available in the current product.
 
 ### Pains and needs
 
-- Know the total cost before subscribing.
+- Know the total cost before subscribing, including any invoice overage before
+  it is charged.
 - Test all features without registering a card.
 - Avoid immediate interruption due to a temporary charging failure.
 - Regularize your subscription without losing registrations or histories.
@@ -140,6 +162,11 @@ commercial.
   paid, to close the contract in a predictable manner.
 - When I change my mind after a blockage, I want to pay and recover all
   data, to resume operation without re-registration.
+- When my ice cream shop must issue NFC-e for its sales, I want to upgrade to a
+  plan that includes invoicing without waiting for the next renewal, so that I
+  can document sales inside Scoops right away.
+- When my sales grow during a cycle, I want to see how many invoices I have used
+  and what overage to expect, so that the next charge does not surprise me.
 
 ---
 
@@ -151,6 +178,8 @@ commercial.
   cancellation, blocking and reactivation.
 - Give Managers reliable access to charge history, receipts and NFS-e without
   requiring the Asaas dashboard.
+- Offer tax invoicing as a sustainable paid plan whose revenue covers its
+  per-invoice cost at any sales volume.
 - Keep commercial actions auditable while protecting financial and personal
   data.
 
@@ -163,6 +192,10 @@ Success is measured by:
 - monthly recurring revenue and voluntary and involuntary churn;
 - renewal-failure rate and recovery rate during the seven-day tolerance period;
 - reactivation rate and use of card compared with Automatic Pix;
+- share of paying establishments on `Scoops Fiscal`, and upgrade and downgrade
+  rates between plans;
+- share of `Scoops Fiscal` establishments exceeding the invoice quota, and
+  invoice-overage revenue;
 - reconciliation of financial metrics with confirmed charges rather than only
   interface events.
 
@@ -172,28 +205,44 @@ Success is measured by:
 
 ### PRQ-01 — Commercial Plan and Offer
 
-**Outcome:** Establishments can subscribe to one transparent monthly offer
-with a uniform price and complete product scope.
+**Outcome:** Establishments can subscribe to one of two transparent monthly
+plans with uniform prices: `Scoops Completo` with the complete product scope, or
+`Scoops Fiscal` with the same scope plus invoicing for the establishment's own
+sales.
 
 **Actors:** Manager
 
-**Consumes:** Identity — Manager profile and functional permissions
+**Consumes:** Identity — Manager profile and functional permissions; PDV —
+availability of invoice issuance for the establishment's sales
 
-**Provides:** Authoritative commercial offer to PRQ-02, PRQ-03, PRQ-04 and
-PRQ-17
+**Provides:** Authoritative commercial offer, plan prices, invoice quota and
+overage price to PRQ-02, PRQ-03, PRQ-04, PRQ-17, PRQ-19 and PRQ-20
 
 #### Capabilities
 
-- **Plan:** the only plan must be called `Complete Scoops`.
-- **Price:** the monthly fee must be R$79.90, taxes included.
+- **Plans:** the offer must contain exactly two plans, `Scoops Completo` and
+  `Scoops Fiscal`.
+- **`Scoops Completo` price:** the monthly fee must be R$99.90, taxes included.
+- **`Scoops Fiscal` price:** the monthly fee must be R$199.90, taxes included.
 - **Frequency:** the charge must be monthly and there must be no contracting
   annual at MVP.
-- **Scope:** the plan must release all Scoops modules and functionalities.
+- **`Scoops Completo` scope:** the plan must release all Scoops modules and
+  functionalities except invoice issuance for the establishment's sales.
+- **`Scoops Fiscal` scope:** the plan must release everything in
+  `Scoops Completo` plus NFC-e and NF-e issuance for the establishment's own
+  sales, as defined by PDV.
+- **Invoice quota:** `Scoops Fiscal` must include 1,000 issued invoices per
+  billing cycle, counted and charged as defined in PRQ-20.
+- **Overage price:** each issued invoice beyond the quota must cost R$0.10.
 - **Commercial limits:** users, products, orders and movements must not
-  have commercial limits.
-- **Uniform price:** CPF and CNPJ must pay the same amount.
+  have commercial limits in either plan.
+- **Uniform price:** CPF and CNPJ must pay the same amount for the same plan.
 - **Fees:** there should be no additional fees for implementation, membership,
-  cancellation, user, volume or payment method.
+  cancellation, user or payment method; the `Scoops Fiscal` invoice overage is
+  the only usage-based charge.
+- **Availability:** `Scoops Fiscal` must not be offered, sold or upgraded to
+  until PDV invoice issuance is available; until then the offer contains only
+  `Scoops Completo`.
 - **Adjustment:** a new price must be communicated at least 30 days after
   in advance and only applied to a renewal after that period.
 - **Dependency:** functional permissions of each module continue to be
@@ -201,11 +250,13 @@ PRQ-17
 
 #### Experience
 
-- **Interface:** display plan name, monthly price, included features and
-  absence of additional fees in a single presentation, without level table.
+- **Interface:** display each offered plan with its name, monthly price,
+  included features, invoice quota and overage price when applicable, and the
+  absence of other fees, in one side-by-side comparison of at most two plans.
 - **Feedback:** any adjustment must show current value, new value and date of
   validity.
-- **Empty state:** not applicable, as there is always a commercial offer.
+- **Empty state:** while `Scoops Fiscal` is unavailable, present only
+  `Scoops Completo` without announcing a future plan.
 - **Action blocked:** does not present annual selection, add-ons or customization of
   limits.
 - **Responsiveness:** the offer must remain readable from 320 px.
@@ -216,8 +267,8 @@ PRQ-17
 
 ### PRQ-02 — Free Trial
 
-**Outcome:** A newly activated establishment can experience all of Scoops for
-14 days without providing a payment method.
+**Outcome:** A newly activated establishment can experience all
+`Scoops Completo` features for 14 days without providing a payment method.
 
 **Actors:** Manager, System
 
@@ -232,8 +283,10 @@ PRQ-12 and PRQ-18
 - **Start:** the test must begin when the confirmation jointly activates the
   ice cream shop and its first Manager.
 - **Duration:** the test must last 14 calendar days.
-- **Access:** all modules, features and limits of the paid plan must
+- **Access:** all modules, features and limits of `Scoops Completo` must
   be available.
+- **No invoicing:** invoice issuance must not be available during the trial;
+  it requires a paid `Scoops Fiscal` subscription.
 - **No payment:** card and Pix should not be required to start the test.
 - **Eligibility:** each ice cream shop and first Manager email must receive
   just a test.
@@ -314,18 +367,21 @@ and PRQ-11
 
 ### PRQ-04 — Checkout and Payment Methods
 
-**Outcome:** A Manager can purchase the plan securely by credit card or
-Automatic Pix through an Asaas-hosted checkout.
+**Outcome:** A Manager can choose an offered plan and purchase it securely by
+credit card or Automatic Pix through an Asaas-hosted checkout.
 
 **Actors:** Manager, System, Asaas
 
 **Consumes:** PRQ-01 — commercial offer; PRQ-03 — billing profile and acceptance
 
-**Provides:** Authoritative payment, payment-method and provider-reference facts
-to PRQ-05, PRQ-06, PRQ-07, PRQ-09, PRQ-10, PRQ-11 and PRQ-13
+**Provides:** Authoritative payment, payment-method, subscribed-plan and
+provider-reference facts to PRQ-05, PRQ-06, PRQ-07, PRQ-09, PRQ-10, PRQ-11,
+PRQ-13 and PRQ-19
 
 #### Capabilities
 
+- **Plan selection:** the Manager must choose one offered plan before checkout;
+  when only `Scoops Completo` is offered, it is the plan purchased.
 - **Provider:** Asaas must be the sole provider of the MVP.
 - **Checkout:** Scoops must create a hosted session and redirect the
   manager to complete the payment.
@@ -333,8 +389,9 @@ to PRQ-05, PRQ-06, PRQ-07, PRQ-09, PRQ-10, PRQ-11 and PRQ-13
   Asaas.
 - **Pix:** the recurrence must use Automatic Pix with unique authorization from the
   payer; Monthly manual Pix does not meet the confirmed rule.
-- **First charge:** contracting during the test must immediately charge R$
-  79.90.
+- **First charge:** contracting during the test must immediately charge the
+  monthly price of the selected plan: R$99.90 for `Scoops Completo` or R$199.90
+  for `Scoops Fiscal`.
 - **Activation:** only received and validated financial confirmation should activate
   the plan; the return URL is not proof of payment.
 - **Security:** Scoops must not receive or store complete numbers,
@@ -346,12 +403,12 @@ to PRQ-05, PRQ-06, PRQ-07, PRQ-09, PRQ-10, PRQ-11 and PRQ-13
 
 #### Experience
 
-- **Interface:** present final summary and action `Go to payment`; the Asaas
-  collects sensitive data.
+- **Interface:** present the selected plan, its price and conditions in a final
+  summary with action `Go to payment`; the Asaas collects sensitive data.
 - **Feedback:** after return, show `Payment confirmed`, `Processing
   payment`, `Payment declined`, `Checkout cancelled` or `Checkout expired`.
-- **Empty state:** without checkout initiated, display the available forms and the
-  full price.
+- **Empty state:** without checkout initiated, display the offered plans, the
+  available payment forms and the full price of each plan.
 - **Action blocked:** prevent duplicate sessions while there is already an attempt
   valid in processing.
 - **Responsiveness:** the checkout return must preserve the context on mobile
@@ -370,10 +427,12 @@ is enforced consistently across Billing-controlled protected routes and actions.
 
 **Consumes:** PRQ-02 — trial state; PRQ-04 — confirmed financial facts; PRQ-06
 — renewal and tolerance state; PRQ-08 — cancellation state; PRQ-09 — refund
-and chargeback state; PRQ-13 — retention and disposal state
+and chargeback state; PRQ-13 — retention and disposal state; PRQ-19 — current
+plan
 
-**Provides:** Authoritative commercial-access state to Identity and the MRP and
-PDV operational modules, and to PRQ-17
+**Provides:** Authoritative commercial-access state and current-plan
+entitlement to Identity and the MRP and PDV operational modules, and to PRQ-17
+and PRQ-19
 
 #### Capabilities
 
@@ -382,7 +441,7 @@ PDV operational modules, and to PRQ-17
 | `In trial` | 14-day trial current | Full |
 | `Pending initial payment` | Checkout completed without final confirmation | Full if the test is still valid; blocked otherwise |
 | `Active` | Paid period confirmed | Full |
-| `In tolerance` | Renewal failed or chargeback occurred no more than seven days ago | Full |
+| `In tolerance` | Renewal or invoice-overage charge failed, or chargeback occurred, no more than seven days ago | Full |
 | `Scheduled cancellation` | Renewal cancelled, paid period still valid | Full until the end date |
 | `Blocked` | Trial ended, tolerance expired, canceled period ended, or refund was issued | Subscription, My Account, and read-only Manager Dashboard; other operational modules blocked |
 | `Scheduled disposal` | Block achieved 90-day retention and an operational disposal job is scheduled | Subscription, My Account, and read-only Manager Dashboard until operational completion; other operational modules blocked |
@@ -406,11 +465,17 @@ PDV operational modules, and to PRQ-17
   from sessions already open. It must not remove an active Manager's read-only Dashboard access.
 - **Reactivation:** payment confirmed during the 90 days must restore
   automatically full access without changing data.
+- **Invoicing entitlement:** PDV invoice issuance must be available only while
+  the current plan is `Scoops Fiscal` and operational access is full.
+- **Pending tax obligations:** when a `Scoops Fiscal` subscription becomes
+  blocked or leaves `Scoops Fiscal`, new invoices must stop, but invoices already
+  issued in offline contingency must still be transmitted, and Managers must
+  still be able to view and cancel issued invoices within the legal deadlines.
 
 #### Experience
 
-- **Interface:** the Subscription screen must display status, period, next action
-  and relevant dates.
+- **Interface:** the Subscription screen must display status, current plan,
+  period, next action and relevant dates.
 - **Feedback:** during the 60 seconds, show `Processing payment` and
   allow updating the query without duplicating charges.
 - **Empty state:** if there is no subscription after trial, present the offer and
@@ -433,7 +498,7 @@ days to recover a failed charge before operational access is blocked.
 **Actors:** Manager, System, Asaas
 
 **Consumes:** PRQ-04 — recurring payment and payment method; PRQ-05 —
-commercial-access state
+commercial-access state; PRQ-20 — invoice-overage charges
 
 **Provides:** Authoritative renewal, failure and tolerance facts to PRQ-05,
 PRQ-07, PRQ-12 and PRQ-18
@@ -446,6 +511,8 @@ PRQ-07, PRQ-12 and PRQ-18
   charge history.
 - **Failure:** card declined, insufficient balance, invalid Pix authorization or
   Unpaid charges must begin `In Tolerance`.
+- **Overage failure:** an unpaid invoice-overage charge must follow the same
+  tolerance, recovery and blocking rules as a failed renewal.
 - **Deadline:** tolerance must last seven calendar days from the date of failure.
 - **Access:** all modules remain available during the tolerance.
 - **Retries:** the system must use the retries supported by Asaas and
@@ -587,6 +654,9 @@ PRQ-11, PRQ-12, PRQ-13 and PRQ-18
 - **Access:** confirmation of refund must immediately block modules
   operational and initiate 90-day retention.
 - **New test:** resubscribing after reimbursement should not grant a new test.
+- **`Scoops Fiscal`:** the first `Scoops Fiscal` monthly payment follows the
+  same full refund rule; invoices issued before the refund remain valid tax
+  documents and are not charged.
 - **Renewals:** do not have a proportional refund, except for undue charges or
   legal obligation.
 - **Undue charging:** must follow the applicable legal and operational treatment,
@@ -622,12 +692,16 @@ history, receipts and tax-document links without accessing the provider panel.
 **Actors:** Manager, System
 
 **Consumes:** PRQ-04 — charge facts; PRQ-07 — payment-method facts; PRQ-09 —
-refund and chargeback facts; PRQ-11 — NFS-e facts
+refund and chargeback facts; PRQ-11 — NFS-e facts; PRQ-19 — upgrade-difference
+charges; PRQ-20 — invoice-overage charges
 
 #### Capabilities
 
-- **Fields:** each charge must preserve billing period, due date, payment,
-  value, payment method, status, internal identifier and Asaas identifier.
+- **Fields:** each charge must preserve billing period, charge type (monthly
+  fee, upgrade difference or invoice overage), plan, due date, payment, value,
+  payment method, status, internal identifier and Asaas identifier.
+- **Overage detail:** an invoice-overage charge must show the cycle, invoices
+  issued, included quota, invoices charged and unit price.
 - **Status:** support at least pending, paid, failed, past due, refunded and
   contested.
 - **Proof:** provide receipt or proof provided by Asaas
@@ -657,13 +731,15 @@ refund and chargeback facts; PRQ-11 — NFS-e facts
 
 ### PRQ-11 — Issuance and Delivery of NFS-e
 
-**Outcome:** Every paid monthly fee produces an NFS-e with the applicable
-billing and jurisdictional tax data.
+**Outcome:** Every paid charge, whether a monthly fee, an upgrade difference or
+an invoice overage, produces an NFS-e with the applicable billing and
+jurisdictional tax data.
 
 **Actors:** System
 
 **Consumes:** PRQ-03 — billing profile; PRQ-04 — confirmed payment; PRQ-09 —
-refund facts
+refund facts; PRQ-19 — confirmed upgrade-difference payment; PRQ-20 —
+confirmed invoice-overage payment
 
 **Provides:** Authoritative NFS-e facts and documents to PRQ-09, PRQ-10, PRQ-12
 and PRQ-14
@@ -712,7 +788,8 @@ billing events that require knowledge or action.
 **Consumes:** Communication — transactional email and in-product notification
 delivery; PRQ-02 — trial milestones; PRQ-06 — failure and tolerance milestones;
 PRQ-08 — cancellation state; PRQ-09 — refund and chargeback state; PRQ-11 —
-NFS-e state; PRQ-13 — retention and disposal milestones
+NFS-e state; PRQ-13 — retention and disposal milestones; PRQ-19 — plan-change
+state; PRQ-20 — invoice-quota milestones and overage charges
 
 #### Capabilities
 
@@ -725,6 +802,11 @@ NFS-e state; PRQ-13 — retention and disposal milestones
 - **End of test:** notify 7, 3 and 1 day in advance.
 - **Default:** notify immediately and on days 3 and 6 of tolerance.
 - **Blocking:** notify when it occurs.
+- **Plan change:** notify all active Managers when an upgrade is confirmed, a
+  downgrade is scheduled and a scheduled downgrade takes effect.
+- **Invoice quota:** notify all active Managers, in the product and by email,
+  when a `Scoops Fiscal` cycle reaches 80% and 100% of its quota, once per
+  milestone per cycle.
 - **Automatic exclusion:** notify 30, 7 and 1 day in advance.
 - **Adjustment:** notify at least 30 days before it comes into effect.
 - **Duplicate messages:** the same occurrence and milestone should not generate messages
@@ -858,22 +940,24 @@ authorship and history of administrative and autonomous commercial actions.
 
 **Consumes:** Identity — authenticated establishment, Manager and Operator
 profiles; authoritative actions and state transitions from PRQ-02 through
-PRQ-13
+PRQ-13, PRQ-19 and PRQ-20
 
 **Provides:** Authoritative Billing audit history
 
 #### Capabilities
 
 - **Managers:** any Manager can view, hire, change data and
-  payment, cancel, resume, refund and reactivate.
+  payment, change plan, cancel, resume, refund and reactivate.
 - **Operators:** cannot view the `Subscription` navigation, prices,
   charges, documents or actions.
 - **Audit:** register subscription, acceptance, registration change, change of
-  payment, cancellation, resumption, reactivation and refund request.
+  payment, upgrade, scheduled and cancelled downgrade, cancellation, resumption,
+  reactivation and refund request.
 - **Details:** preserve action, responsible, moment, previous state, new
   status and relevant technical identifiers.
 - **Automatic events:** also record renewal, failure, blocking, deletion
-  scheduled and reconciliation as system actions.
+  scheduled, downgrade taking effect, invoice-overage charge and reconciliation
+  as system actions.
 - **Sensitive data:** logs and audits cannot contain complete card, code
   security, credentials or banking details.
 - **Isolation:** all query and mutation must be limited to the ice cream shop in the
@@ -954,15 +1038,16 @@ Subscription experience.
 **Consumes:** Identity — profile and navigation permissions; PRQ-01 —
 commercial offer; PRQ-05 — commercial-access state; PRQ-07 — payment-method
 state; PRQ-08 — cancellation actions; PRQ-09 — refund actions; PRQ-10 —
-financial history; PRQ-11 — NFS-e state
+financial history; PRQ-11 — NFS-e state; PRQ-19 — plan-change actions and
+state; PRQ-20 — invoice usage and estimated overage
 
 #### Capabilities
 
 - **Navigation:** `Signature` must remain in the administrative footer of the
   sidebar and be available only to Managers.
 - **Sections:** present summary of the plan, current status, next charge, form
-  payment details, billing data, history and cancellation as per the
-  state.
+  payment details, billing data, plan change, invoice usage for
+  `Scoops Fiscal`, history and cancellation as per the state.
 - **Contextual actions:** only display actions valid for the current state.
 - **Block:** Subscription and My Account must remain accessible when other modules are blocked.
 - **Accessibility:** comply with WCAG 2.2 level AA.
@@ -996,7 +1081,7 @@ Billing metrics.
 **Actors:** System
 
 **Consumes:** Authoritative lifecycle events from PRQ-02, PRQ-04, PRQ-06,
-PRQ-08, PRQ-09 and PRQ-13
+PRQ-08, PRQ-09, PRQ-13, PRQ-19 and PRQ-20
 
 #### Capabilities
 
@@ -1006,16 +1091,150 @@ PRQ-08, PRQ-09 and PRQ-13
   sufficient historical basis.
 - **Minimum events:** test started, warning displayed, checkout started,
   abandoned checkout, payment confirmed, payment failed, subscription
-  canceled, undone cancellation, blocking, reactivation, refund and deletion.
+  canceled, undone cancellation, blocking, reactivation, refund, upgrade,
+  downgrade scheduled, downgrade effective, quota milestone reached, overage
+  charged and deletion.
 - **Secondary metrics:** MRR, conversion during trial, time to subscribe,
   renewal failure, recovery on tolerance, voluntary churn, churn
-  involuntary and use of card versus Pix.
+  involuntary, use of card versus Pix, share of paying establishments on
+  `Scoops Fiscal`, upgrade and downgrade rates, share of `Scoops Fiscal`
+  establishments exceeding the quota and invoice-overage revenue.
 - **Privacy:** analytical events must not contain full CPF/CNPJ, email,
   card or bank details.
 - **Consistency:** financial metrics must reconcile with charges
   confirmed, not just interface events.
 - **Non-interference:** instrumentation failures must not prevent or delay subscription,
   payment, focus, reading, or assistive navigation.
+
+---
+
+### PRQ-19 — Plan Change
+
+**Outcome:** Any Manager can upgrade an active subscription to `Scoops Fiscal`
+immediately, paying only the prorated difference, or downgrade to
+`Scoops Completo` at the end of the paid period, without changing the renewal
+date.
+
+**Actors:** Manager, System, Asaas
+
+**Consumes:** PRQ-01 — commercial offer and plan availability; PRQ-04 —
+subscribed plan, payment method and provider subscription; PRQ-05 —
+commercial-access state
+
+**Provides:** Authoritative current-plan, scheduled-downgrade and
+upgrade-difference facts to PRQ-05, PRQ-10, PRQ-11, PRQ-12, PRQ-15, PRQ-17,
+PRQ-18 and PRQ-20
+
+#### Capabilities
+
+- **Authorization:** only Managers can change the plan; Operators do not see
+  the action.
+- **Eligibility:** a plan change is allowed only while the subscription is
+  `Active`; during the trial the plan is chosen at checkout, and a subscription
+  `In tolerance`, `Scheduled cancellation`, `Blocked` or later must be
+  regularized first.
+- **Availability:** an upgrade is allowed only while `Scoops Fiscal` is offered
+  under PRQ-01.
+- **Upgrade effect:** an upgrade must take effect as soon as the
+  upgrade-difference payment is confirmed; invoicing becomes available from
+  that moment.
+- **Upgrade charge:** the upgrade must charge the price difference between the
+  plans multiplied by the fraction of the current cycle that remains, as one
+  separate charge; the renewal date must not change and the next renewal must
+  charge the `Scoops Fiscal` price.
+- **Upgrade quota:** the remaining partial cycle must include the invoice quota
+  multiplied by the same remaining fraction used for the charge.
+- **Upgrade failure:** a pending or rejected upgrade charge must keep
+  `Scoops Completo` unchanged and must not start invoicing.
+- **Downgrade effect:** a downgrade must be scheduled for the end of the current
+  paid period; invoicing and the quota remain available until then, and the
+  next renewal must charge the `Scoops Completo` price.
+- **No refund or credit:** a downgrade must not refund or credit the remaining
+  `Scoops Fiscal` period.
+- **Downgrade withdrawal:** before the end of the period, a Manager can cancel
+  the scheduled downgrade without any charge.
+- **Final overage:** a downgrade or cancellation must not waive the overage of
+  the last `Scoops Fiscal` cycle, which is charged under PRQ-20.
+- **Pending tax obligations:** leaving `Scoops Fiscal` follows the pending tax
+  obligation rule of PRQ-05.
+- **Provider confirmation:** a plan change must not be shown as completed before
+  Asaas confirms the corresponding subscription or charge change.
+
+#### Experience
+
+- **Interface:** show the current plan, the other offered plan, the price
+  difference and, for an upgrade, the prorated amount due today, the prorated
+  quota and the next renewal date before confirmation.
+- **Feedback:** differentiate upgrade pending, upgrade confirmed, upgrade
+  rejected, downgrade scheduled and downgrade cancelled; a scheduled downgrade
+  shows its effective date.
+- **Empty state:** while `Scoops Fiscal` is unavailable, do not show a plan
+  change action.
+- **Action blocked:** prevent parallel plan changes while one is pending, and
+  explain why a change is unavailable outside `Active`.
+- **Responsiveness:** amounts, dates and consequences must remain readable
+  from 320 px before confirmation.
+- **Accessibility:** the amount due, the quota and the effective date must be
+  exposed as text and announced when they change.
+
+---
+
+### PRQ-20 — `Scoops Fiscal` Invoice Quota and Overage
+
+**Outcome:** A `Scoops Fiscal` establishment can follow its cycle's invoice
+usage and pays only for invoices beyond the included quota, so invoicing stays
+sustainable and predictable at any sales volume.
+
+**Actors:** Manager, System, Asaas
+
+**Consumes:** PDV — authoritative facts of NFC-e and NF-e issued for the
+establishment's sales; PRQ-01 — invoice quota and overage price; PRQ-19 —
+current plan and prorated upgrade quota
+
+**Provides:** Authoritative invoice-usage, quota-milestone and
+invoice-overage-charge facts to PRQ-06, PRQ-10, PRQ-11, PRQ-12, PRQ-15,
+PRQ-17 and PRQ-18
+
+#### Capabilities
+
+- **Counting:** every NFC-e or NF-e issued for the establishment's sales must
+  count once toward the cycle in which it was issued, including invoices later
+  cancelled.
+- **Reverted orders:** a return document issued for a reverted order must count
+  as a new invoice; the usage count must never decrease within a cycle.
+- **Cycle:** the quota must follow the subscription's billing cycle; unused
+  invoices must not carry over to the next cycle.
+- **Overage charge:** after a cycle closes, invoices beyond the quota must be
+  charged at R$0.10 each in one separate charge for that cycle; a cycle within
+  the quota must not generate a charge.
+- **Payment:** the overage charge must use the subscription's current payment
+  method; when it cannot be collected automatically, Billing must provide a
+  secure payment link.
+- **Failure:** an unpaid overage charge must follow the tolerance and blocking
+  rules of PRQ-06.
+- **Last cycle:** a downgrade, cancellation or block must not waive the overage
+  of the last `Scoops Fiscal` cycle.
+- **Idempotence:** repeated invoice facts must not be counted twice, and a cycle
+  must not generate more than one overage charge.
+- **Dependency:** PDV defines how cancelling an order undoes its invoice, by
+  cancelling it within the legal window or by issuing a return document after
+  it, and MRP provides the product tax data that issuance requires.
+
+#### Experience
+
+- **Interface:** for `Scoops Fiscal`, the Subscription screen must show the
+  cycle's invoices issued, the included quota, the invoices beyond it and the
+  estimated overage so far.
+- **Feedback:** the estimated overage must state that the final amount is
+  charged after the cycle closes.
+- **Empty state:** a cycle without issued invoices shows zero usage and the full
+  quota available.
+- **Action blocked:** when usage facts are temporarily unavailable, show the
+  last known usage with its time instead of a misleading value.
+- **Responsiveness:** usage, quota and estimated overage must remain visible
+  together from 320 px.
+- **Accessibility:** usage must be exposed as text, not only as a progress bar,
+  and quota milestones must be announced.
 
 ---
 
@@ -1049,6 +1268,8 @@ flowchart LR
     R16[PRQ-16]
     R17[PRQ-17]
     R18[PRQ-18]
+    R19[PRQ-19]
+    R20[PRQ-20]
 
     Identity --> R1
     Identity --> R2
@@ -1124,6 +1345,27 @@ flowchart LR
     R13 --> R14
     R13 --> R15
     R13 --> R18
+    PDV --> R1
+    PDV --> R20
+    R1 --> R19
+    R1 --> R20
+    R4 --> R19
+    R5 --> R19
+    R19 --> R5
+    R19 --> R10
+    R19 --> R11
+    R19 --> R12
+    R19 --> R15
+    R19 --> R17
+    R19 --> R18
+    R19 --> R20
+    R20 --> R6
+    R20 --> R10
+    R20 --> R11
+    R20 --> R12
+    R20 --> R15
+    R20 --> R17
+    R20 --> R18
 ```
 
 ---
@@ -1133,7 +1375,8 @@ flowchart LR
 ### Journey A — Start Free Trial
 
 1. The first Manager confirms the account created during onboarding.
-2. The system activates the ice cream shop and starts 14 days of full trial.
+2. The system activates the ice cream shop and starts a 14-day trial with all
+   `Scoops Completo` features.
 3. Billing records the eligibility used for the ice cream shop and email.
 4. The Manager accesses all modules without providing a payment method.
 5. In the last seven days, the system displays the deadline banner.
@@ -1142,8 +1385,11 @@ flowchart LR
 ### Journey B — Subscribe during trial
 
 1. The Manager selects `Subscribe Now`.
-2. The system presents `Complete Scoops`, R$79.90/month and the conditions.
-3. The Manager provides billing data and accepts current documents.
+2. The system presents the offered plans and their conditions: `Scoops Completo`
+   at R$99.90/month and, once PDV invoicing is available, `Scoops Fiscal` at
+   R$199.90/month with 1,000 invoices per cycle.
+3. The Manager selects a plan, provides billing data and accepts current
+   documents.
 4. The system creates the Asaas checkout and redirects the Manager.
 5. The Manager chooses a card or authorizes Automatic Pix.
 6. Asaas processes the first payment:
@@ -1272,17 +1518,65 @@ flowchart LR
 5. The system reconciles the state when the provider comes back and applies the transition to
    up to 60 seconds after confirmation.
 
+### Journey N — Upgrade to Scoops Fiscal
+
+1. A Manager of an `Active` `Scoops Completo` subscription selects
+   `Change plan`.
+2. The system shows `Scoops Fiscal`, the amount due today for the rest of the
+   cycle, the prorated invoice quota and the unchanged renewal date.
+3. The Manager confirms.
+4. Asaas processes the upgrade-difference charge:
+   - Success: the plan becomes `Scoops Fiscal`, invoicing becomes available and
+     the next renewal charges R$199.90.
+   - Pending: the plan remains `Scoops Completo` and the system shows the
+     upgrade as pending.
+   - Failure: the plan remains `Scoops Completo` and the Manager can try again.
+5. The system issues NFS-e for the difference and records the change in the
+   audit.
+
+### Journey O — Downgrade to Scoops Completo
+
+1. A Manager of an `Active` `Scoops Fiscal` subscription selects `Change plan`.
+2. The system shows the end date of the paid period, explains that invoicing
+   stops then without a refund, and that the last cycle's overage is still
+   charged.
+3. The Manager confirms.
+4. The system schedules the downgrade and shows its effective date:
+   - Before that date, the Manager can cancel the scheduled downgrade.
+   - On that date, the plan becomes `Scoops Completo`, new invoices stop and the
+     renewal charges R$99.90.
+5. Pending contingency invoices are still transmitted, and Managers can still
+   cancel issued invoices within the legal deadlines.
+
+### Journey P — Exceed the invoice quota
+
+1. A `Scoops Fiscal` establishment issues invoices through PDV during a cycle.
+2. The Subscription screen shows invoices issued, the quota and the estimated
+   overage.
+3. At 80% and 100% of the quota, all active Managers receive a notice in the
+   product and by email.
+4. Invoicing continues beyond the quota.
+5. When the cycle closes, the system charges R$0.10 for each invoice beyond the
+   quota:
+   - Success: the charge appears in the history with its detail and NFS-e.
+   - Failure: the subscription enters `In tolerance` and follows Journey E.
+
 ---
 
 ## 8. Out of Scope
 
 - Payments made by ice cream shop customers at the POS.
 - Cash, change, bleeding, supply and sales reconciliation.
-- Tax issuance of orders or sales from the ice cream shop.
+- Issuing tax documents for the ice cream shop's orders or sales, which PDV
+  owns; Billing only sells, enables and meters it through `Scoops Fiscal`.
 - Permanent free plan.
-- More than one paid plan.
+- More than two paid plans, or plans with custom quotas.
+- Invoice issuance during the trial.
 - Annual, semi-annual or loyalty subscription.
-- Charge per user, product, order, movement or storage.
+- Charge per user, product, order, movement or storage; the `Scoops Fiscal`
+  invoice overage is the only usage-based charge.
+- Refunds or credits for a downgrade or for unused invoices.
+- Carrying unused invoices over to the next cycle.
 - Coupons, promotional discounts, referrals, credits and personalized prices.
 - Add-ons and modules sold separately.
 - Subscription pause.
@@ -1303,8 +1597,41 @@ flowchart LR
   positioning and the impact of subscription revenue.
 - **Price of R$59.90:** replaced by the approved R$79.90 monthly offer; the
   14-day trial without a payment method remains unchanged.
-- **Multiple plans:** dropped to reduce comparison, permissions and
-  migrations in MVP.
+- **Single `Complete Scoops` plan at R$79.90:** replaced on 2026-11-28 by
+  `Scoops Completo` at R$99.90 and `Scoops Fiscal` at R$199.90, so invoicing can
+  be sold without raising the price for establishments that do not need it.
+  No subscriber existed under the previous offer.
+- **Multiple plans:** first dropped to reduce comparison, permissions and
+  migrations in MVP; reversed to exactly two plans when invoicing was added.
+- **Invoicing in `Scoops Completo` at a flat price:** discarded because each
+  invoice has a provider cost that a flat price cannot cover for busy
+  establishments.
+- **Fair-use invoice limit without overage:** discarded; overage applies from
+  the launch of `Scoops Fiscal`, with no transitional rule.
+- **Hard stop at the invoice quota:** discarded because an establishment must
+  be able to document every sale.
+- **Overage added to the next monthly charge:** replaced by a separate overage
+  charge so the plan price stays fixed.
+- **Free NF-e outside the quota:** discarded; every issued NFC-e and NF-e
+  counts toward the same quota.
+- **Excluding cancelled invoices from the quota:** discarded; cancelled
+  invoices and return documents count, and usage never decreases within a
+  cycle.
+- **Calendar-month quota:** replaced by the subscription's billing cycle.
+- **Full quota on a mid-cycle upgrade:** replaced by a quota prorated by the
+  same fraction as the upgrade charge.
+- **Upgrade at the next renewal or with a restarted cycle:** replaced by an
+  immediate upgrade charging the prorated difference.
+- **Immediate downgrade, with or without credit:** replaced by a downgrade at
+  the end of the paid period without refund.
+- **Invoicing during the trial:** discarded because invoices are real tax
+  documents and require the establishment's certificate.
+- **Selling or announcing `Scoops Fiscal` before PDV invoicing exists:**
+  discarded; the plan is offered only once invoicing is available.
+- **Charging invoices issued before a first-payment refund:** discarded; the
+  refund stays in full.
+- **Waiving a block for unpaid overage:** discarded; overage follows the same
+  tolerance and blocking rules as renewals.
 - **Annual plan:** postponed until retention and price data is available.
 - **Require payment method in test:** discarded to reduce the barrier to
   entry and prevent unexpected charges.
