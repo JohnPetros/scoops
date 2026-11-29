@@ -379,7 +379,9 @@ never depends on TanStack Start. Configuration such as environment values
 reaches the controller as factory arguments. Controller files contain no
 comments; explain design decisions in the commit message or this document. Extend
 `Http` and `TanstackHttp` only when a controller first needs another request
-capability.
+capability. Transport policy that depends on the request, such as the
+session-cookie allowlist behind `Http.forwardSessionCookies`, belongs in the
+TanStack adapters, not in the controller.
 
 Test each web controller through its route handler or server function in
 `apps/web/src/rest/controllers/<module>/tests/<action>-controller.test.ts`, not

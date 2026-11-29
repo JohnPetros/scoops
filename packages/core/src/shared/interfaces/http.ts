@@ -5,5 +5,6 @@ import type { RestResponse } from '#shared/responses/rest-response.ts'
 export interface Http {
   getHeader(key: string): string | null
   setHeader(key: string, value: string | string[]): void
+  forwardSessionCookies(setCookies: string[], apiOrigin: string): void
   send(body?: unknown, statusCode?: number): RestResponse
 }
