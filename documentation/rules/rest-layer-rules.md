@@ -339,18 +339,36 @@ delegation or construction calls.
 
 A TanStack Start server route in `apps/web/src/routes` (one with
 `server.handlers`) only wires the request to a controller. Each handler builds a
-`TanstackHttp` adapter from `apps/web/src/rest/tanstack/tanstack-http.ts`,
+`TanstackHttp(request)` adapter from `apps/web/src/rest/tanstack/tanstack-http.ts`,
 creates the route's controller, calls `handle(http)` and returns
 `http.sendResponse(response)`:
 
 ```ts
-GET: async () => {
-  const http = TanstackHttp()
+GET: async ({ request }) => {
+  const http = TanstackHttp(request)
   const controller = CheckHealthController(process.env.SCOOPS_WEB_APP_MODE)
   const response = await controller.handle(http)
 
   return http.sendResponse(response)
 },
+```
+
+A server function created with `createServerFn` follows the same shape with
+`TanstackServerFunctionHttp` from
+`apps/web/src/rest/tanstack/tanstack-server-function-http.ts`, which reads and
+writes headers through the TanStack Start request context, and returns the
+response body instead of a `Response`:
+
+```ts
+export const resolveAuthSession = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<AuthSessionResolution> => {
+    const http = TanstackServerFunctionHttp()
+    const controller = ResolveAuthSessionController({ ... })
+    const response = await controller.handle(http)
+
+    return response.body as AuthSessionResolution
+  },
+)
 ```
 
 One controller per action lives in
@@ -363,10 +381,13 @@ comments; explain design decisions in the commit message or this document. Exten
 `Http` and `TanstackHttp` only when a controller first needs another request
 capability.
 
-Test each web controller through its route handler in
+Test each web controller through its route handler or server function in
 `apps/web/src/rest/controllers/<module>/tests/<action>-controller.test.ts`, not
-by calling `handle()` directly. The `TanstackHttp` adapter has no test of its
-own and is covered through those controller tests.
+by calling `handle()` directly. The TanStack adapters have no tests of their own
+and are covered through those controller tests. Data shapes shared with other
+layers, such as `AuthSessionResolution` and its normalizers in
+`apps/web/src/server/auth/auth-session-resolution.ts`, stay outside the
+controller so provision code never imports a controller.
 
 ## Server imports use aliases
 

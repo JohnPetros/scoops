@@ -6,8 +6,8 @@ import { TanstackHttp } from '@/rest/tanstack/tanstack-http'
 export const Route = createFileRoute('/health')({
   server: {
     handlers: {
-      GET: async () => {
-        const http = TanstackHttp()
+      GET: async ({ request }) => {
+        const http = TanstackHttp(request)
         const controller = CheckHealthController(process.env.SCOOPS_WEB_APP_MODE)
         const response = await controller.handle(http)
 

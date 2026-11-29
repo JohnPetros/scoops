@@ -5,24 +5,27 @@ type TanstackHttp = Http & {
   sendResponse(response: RestResponse): Response
 }
 
-// Adapts a TanStack Start server route to the core Http contract, so a web
-// controller never depends on the framework that serves it.
-export const TanstackHttp = (): TanstackHttp => {
-  const responseHeaders: Record<string, string> = {}
+export const TanstackHttp = (request: Request): TanstackHttp => {
+  const responseHeaders = new Headers()
 
   return {
+    getHeader(key) {
+      return request.headers.get(key)
+    },
+
     setHeader(key, value) {
-      responseHeaders[key] = value
+      responseHeaders.delete(key)
+      for (const headerValue of [value].flat()) responseHeaders.append(key, headerValue)
     },
 
     send(body, statusCode) {
-      return new RestResponse({ body, statusCode, headers: responseHeaders })
+      return new RestResponse({ body, statusCode })
     },
 
     sendResponse(response) {
       return Response.json(response.body, {
         status: response.statusCode,
-        headers: response.headers,
+        headers: responseHeaders,
       })
     },
   }

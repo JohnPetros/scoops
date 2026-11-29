@@ -16,9 +16,9 @@ import { BROWSER_ENV } from '@/constants'
 import {
   normalizeBetterAuthSession,
   normalizeAuthSessionResolution,
-  resolveAuthSession,
   type AuthSessionResolution,
-} from '@/server/auth/resolve-auth-session'
+} from '@/server/auth/auth-session-resolution'
+import { resolveAuthSession } from '@/server/auth/resolve-auth-session'
 import { betterAuthClient } from './better-auth-client'
 
 type BetterAuthResult = {
