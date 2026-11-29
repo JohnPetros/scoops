@@ -46,6 +46,10 @@ Coolify application, and deploys that image tag through the Coolify API with
 [`scripts/coolify-deploy.mjs`](../scripts/coolify-deploy.mjs). The server
 workflow first runs the image's `release` target, which applies Drizzle
 migrations, so the schema is current before the new version starts.
+Before the sync, [`scripts/validate-deploy-env.mjs`](../scripts/validate-deploy-env.mjs)
+checks the env file against the app's schema from `@scoops/validation`, so a
+stale or incomplete secret fails with the names of the settings to fix and
+never reaches Coolify.
 
 | | Staging | Production |
 | --- | --- | --- |

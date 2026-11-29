@@ -19,6 +19,8 @@ on:
       - "scripts/tests/comment-complexity-report.test.mjs"
       - "scripts/coolify-deploy.mjs"
       - "scripts/tests/coolify-deploy.test.mjs"
+      - "scripts/validate-deploy-env.mjs"
+      - "scripts/tests/validate-deploy-env.test.mjs"
       - ".github/workflows/web-app-cd.yml"
       - "scripts/write-coverage-report.mjs"
       - "scripts/check-changed-coverage.mjs"

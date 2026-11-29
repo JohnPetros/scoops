@@ -16,6 +16,7 @@ on:
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - "scripts/coolify-deploy.mjs"
+      - "scripts/validate-deploy-env.mjs"
   workflow_call:
     inputs:
       environment:
@@ -95,6 +96,20 @@ jobs:
             test -n "$SENTRY_WEB_DSN"
           fi
 
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.0.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install env validation dependencies
+        run: pnpm install --frozen-lockfile --filter @scoops/validation
+
       - name: Load and sync web environment
         env:
           WEB_ENV_FILE: ${{ secrets[inputs.environment == 'production' && 'SCOOPS_WEB_APP_PRODUCTION_ENV' || 'SCOOPS_WEB_APP_STAGING_ENV'] }}
@@ -108,19 +123,10 @@ jobs:
           # Staging gets empty DSNs so it never reports to Sentry, even if its env file sets one.
           printf 'SENTRY_DSN=%s\nVITE_SENTRY_DSN=%s\n' "$SENTRY_WEB_DSN" "$SENTRY_WEB_DSN" >> "$env_file"
           chmod 600 "$env_file"
+          # Fail on a stale or incomplete env file before anything reaches Coolify.
+          node --experimental-strip-types scripts/validate-deploy-env.mjs web "$env_file" \
+            --mode "$TARGET_MODE" --release-sha "$RELEASE_SHA"
           node scripts/coolify-deploy.mjs sync-env "$env_file" "$COOLIFY_APP_UUID" "$GITHUB_ENV"
-
-      - name: Validate web build environment
-        run: |
-          test -n "$VITE_SCOOPS_SERVER_APP_URL"
-          test -n "$VITE_SCOOPS_SERVER_API_PREFIX"
-          test -n "$SCOOPS_SERVER_APP_URL"
-          test "$SCOOPS_WEB_APP_MODE" = "$TARGET_MODE"
-          test "$VITE_SCOOPS_WEB_APP_MODE" = "$TARGET_MODE"
-          test "$VITE_SENTRY_DSN" = "$SENTRY_DSN"
-          if [ "$TARGET_ENVIRONMENT" = production ]; then test -n "$SENTRY_DSN"; fi
-          test "$SCOOPS_RELEASE_SHA" = "$RELEASE_SHA"
-          test "$VITE_SCOOPS_RELEASE_SHA" = "$RELEASE_SHA"
 
       - name: Authenticate with GitHub Container Registry
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin

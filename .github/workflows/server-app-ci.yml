@@ -19,6 +19,8 @@ on:
       - "scripts/tests/comment-complexity-report.test.mjs"
       - "scripts/coolify-deploy.mjs"
       - "scripts/tests/coolify-deploy.test.mjs"
+      - "scripts/validate-deploy-env.mjs"
+      - "scripts/tests/validate-deploy-env.test.mjs"
       - ".github/workflows/server-app-cd.yml"
       - "scripts/write-coverage-report.mjs"
       - "scripts/check-changed-coverage.mjs"
@@ -59,8 +61,8 @@ jobs:
       - name: Check code
         run: pnpm --filter server check:lint
 
-      - name: Test Coolify deploy script
-        run: node --test scripts/tests/coolify-deploy.test.mjs
+      - name: Test deploy scripts
+        run: node --test scripts/tests/coolify-deploy.test.mjs scripts/tests/validate-deploy-env.test.mjs
 
   server_architecture:
     name: Server architecture

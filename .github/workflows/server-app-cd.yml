@@ -17,6 +17,7 @@ on:
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - "scripts/coolify-deploy.mjs"
+      - "scripts/validate-deploy-env.mjs"
   workflow_call:
     inputs:
       environment:
@@ -94,6 +95,20 @@ jobs:
             test -n "$SENTRY_AUTH_TOKEN"
           fi
 
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.0.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install env validation dependencies
+        run: pnpm install --frozen-lockfile --filter @scoops/validation
+
       - name: Sync server environment
         env:
           SERVER_ENV_FILE: ${{ secrets[inputs.environment == 'production' && 'SCOOPS_SERVER_APP_PRODUCTION_ENV' || 'SCOOPS_SERVER_APP_STAGING_ENV'] }}
@@ -113,13 +128,10 @@ jobs:
           # Staging never reports to Sentry, even if its env file sets a DSN.
           if [ "$TARGET_ENVIRONMENT" != production ]; then printf 'SENTRY_DSN=\n' >> "$env_file"; fi
           chmod 600 "$env_file"
+          # Fail on a stale or incomplete env file before anything reaches Coolify.
+          node --experimental-strip-types scripts/validate-deploy-env.mjs server "$env_file" \
+            --mode "$TARGET_MODE" --release-sha "$RELEASE_SHA"
           node scripts/coolify-deploy.mjs sync-env "$env_file" "$COOLIFY_APP_UUID" "$GITHUB_ENV"
-
-      - name: Validate server runtime configuration
-        run: |
-          test "$SCOOPS_SERVER_APP_MODE" = "$TARGET_MODE"
-          if [ "$TARGET_ENVIRONMENT" = production ]; then test -n "$SENTRY_DSN"; fi
-          test -n "$DATABASE_URL"
 
       - name: Authenticate with GitHub Container Registry
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
