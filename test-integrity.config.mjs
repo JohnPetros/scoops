@@ -19,6 +19,7 @@ export default {
       'apps/server/src/**/messaging/outbox/*.ts',
       'apps/server/src/**/database/cutover/**/*.ts',
       'apps/web/src/middlewares/*.ts',
+      'apps/web/src/rest/controllers/**/*.ts',
       'apps/web/src/server/**/*.ts',
       'apps/web/src/ui/**/widgets/**/*.ts',
       'apps/web/src/ui/**/widgets/**/*.tsx',
@@ -27,6 +28,7 @@ export default {
     indirect: [
       'apps/web/src/constants/browser-env.ts',
       'apps/web/src/rest/axios/**/*.ts',
+      'apps/web/src/rest/tanstack/**/*.ts',
       'apps/web/src/server/auth/resolve-auth-session.ts',
       'apps/server/src/shared/messaging/inngest/inngest-broker.ts',
       'apps/server/src/communication/provision/email/**/*.ts',
@@ -89,6 +91,10 @@ export default {
     },
     {
       pattern: 'apps/server/src/**/messaging/inngest/jobs/**/*.test.ts',
+      requiredDirectory: 'tests',
+    },
+    {
+      pattern: 'apps/web/src/rest/controllers/**/*.test.ts',
       requiredDirectory: 'tests',
     },
     {

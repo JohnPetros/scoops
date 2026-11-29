@@ -5,7 +5,8 @@ description: REST controller, route grouping, dependency wiring, and REST client
 # REST Wiring Rules
 
 These rules apply to NestJS controllers under `apps/server/src` and their matching
-files under `apps/server/rest-client`.
+files under `apps/server/rest-client`, and to web server-route controllers under
+`apps/web/src/rest/controllers`.
 
 ## Grouped routes use a module decorator
 
@@ -333,6 +334,39 @@ authoritative backend HTTP contract boundary. Do not create or retain
 `apps/web/src/rest/services/tests/<module>-service.test.ts` or an equivalent
 transport-adapter test merely to mock `RestClient`/`EventSource` and restate
 delegation or construction calls.
+
+## Web server routes delegate to controllers
+
+A TanStack Start server route in `apps/web/src/routes` (one with
+`server.handlers`) only wires the request to a controller. Each handler builds a
+`TanstackHttp` adapter from `apps/web/src/rest/tanstack/tanstack-http.ts`,
+creates the route's controller, calls `handle(http)` and returns
+`http.sendResponse(response)`:
+
+```ts
+GET: async () => {
+  const http = TanstackHttp()
+  const controller = CheckHealthController(process.env.SCOOPS_WEB_APP_MODE)
+  const response = await controller.handle(http)
+
+  return http.sendResponse(response)
+},
+```
+
+One controller per action lives in
+`apps/web/src/rest/controllers/<module>/<action>-controller.ts` as a factory
+function that returns the core `Controller` interface, like the web REST
+services. It talks to the request only through the core `Http` interface, so it
+never depends on TanStack Start. Configuration such as environment values
+reaches the controller as factory arguments. Controller files contain no
+comments; explain design decisions in the commit message or this document. Extend
+`Http` and `TanstackHttp` only when a controller first needs another request
+capability.
+
+Test each web controller through its route handler in
+`apps/web/src/rest/controllers/<module>/tests/<action>-controller.test.ts`, not
+by calling `handle()` directly. The `TanstackHttp` adapter has no test of its
+own and is covered through those controller tests.
 
 ## Server imports use aliases
 

@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as HealthRouteImport } from './routes/health'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TermsOfUseIndexRouteImport } from './routes/terms-of-use/index'
@@ -46,6 +47,11 @@ import { Route as AuthenticatedProductsProductIdPricesRouteImport } from './rout
 import { Route as AuthenticatedProductsProductIdPortionsRouteImport } from './routes/_authenticated/products/$productId/portions'
 import { Route as AuthenticatedProductsProductIdAccompanimentsRouteImport } from './routes/_authenticated/products/$productId/accompaniments'
 
+const HealthRoute = HealthRouteImport.update({
+  id: '/health',
+  path: '/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
@@ -251,6 +257,7 @@ const AuthenticatedProductsProductIdAccompanimentsRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/health': typeof HealthRoute
   '/invitation/accept': typeof InvitationAcceptRoute
   '/onboarding/confirm': typeof OnboardingConfirmRoute
   '/access-denied/': typeof AccessDeniedIndexRoute
@@ -288,6 +295,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/health': typeof HealthRoute
   '/invitation/accept': typeof InvitationAcceptRoute
   '/onboarding/confirm': typeof OnboardingConfirmRoute
   '/access-denied': typeof AccessDeniedIndexRoute
@@ -326,6 +334,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/health': typeof HealthRoute
   '/invitation/accept': typeof InvitationAcceptRoute
   '/onboarding/confirm': typeof OnboardingConfirmRoute
   '/access-denied/': typeof AccessDeniedIndexRoute
@@ -365,6 +374,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/health'
     | '/invitation/accept'
     | '/onboarding/confirm'
     | '/access-denied/'
@@ -402,6 +412,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/health'
     | '/invitation/accept'
     | '/onboarding/confirm'
     | '/access-denied'
@@ -439,6 +450,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/health'
     | '/invitation/accept'
     | '/onboarding/confirm'
     | '/access-denied/'
@@ -478,6 +490,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  HealthRoute: typeof HealthRoute
   InvitationAcceptRoute: typeof InvitationAcceptRoute
   OnboardingConfirmRoute: typeof OnboardingConfirmRoute
   AccessDeniedIndexRoute: typeof AccessDeniedIndexRoute
@@ -491,6 +504,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/health': {
+      id: '/health'
+      path: '/health'
+      fullPath: '/health'
+      preLoaderRoute: typeof HealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated': {
       id: '/_authenticated'
       path: ''
@@ -829,6 +849,7 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  HealthRoute: HealthRoute,
   InvitationAcceptRoute: InvitationAcceptRoute,
   OnboardingConfirmRoute: OnboardingConfirmRoute,
   AccessDeniedIndexRoute: AccessDeniedIndexRoute,
