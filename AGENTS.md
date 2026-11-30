@@ -324,6 +324,11 @@ test configuration, Docker Compose, Drizzle, or Inngest setup.
 Use pnpm and workspace `--filter` commands. Do not copy package names, scripts,
 CI configuration, deployment secrets, or environment names from another project.
 
+### 7. [`documentation/github-flow.md`](documentation/github-flow.md) — branches, PRs and releases
+
+Read this before creating a branch, opening a pull request, preparing a release
+PR, or changing how changes reach staging or production.
+
 ## Worktree and environment safety
 
 - Never commit `.env` files or credentials. Keep `.env.example` templates free of

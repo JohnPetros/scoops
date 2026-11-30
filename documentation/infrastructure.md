@@ -83,6 +83,8 @@ ref such as a release tag, to redeploy or roll back.
 ### Releases
 
 `production` holds the published version and changes only through release PRs.
+[`github-flow.md`](github-flow.md) covers the full branch, PR and release
+process.
 A release PR is a `release/vX.Y.Z` branch cut at the exact SHA of `main`, titled
 `Release vX.Y.Z` and opened against `production` with the `open-release-pr`
 prompt. When it merges,
