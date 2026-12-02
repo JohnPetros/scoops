@@ -12,6 +12,11 @@ Products, brands, recipes, productions, balances, and stock transactions are iso
 establishment. Product-dependent quantities inherit the product stock unit; the current approved
 experience presents weight quantities in grams.
 
+For establishments on the Billing `Scoops Fiscal` plan, MRP tells the [Tax module](tax.md) which
+items the establishment sells, and hosts Tax's required tax-profile field in product registration
+and its `Tax data` card in the product's Settings tab. Tax owns tax profiles, product tax data and
+item codes; MRP stores none of them and applies no tax rule.
+
 ## 2. Problem and Opportunity
 
 Without an integrated product, recipe, and stock view, ingredient shortages are often discovered
@@ -25,12 +30,18 @@ facts, preserving an immutable movement history, and applying production stock c
 Scoops can surface constraints before they cause delays or lost sales and provide PDV with stable
 product and availability boundaries.
 
+On `Scoops Fiscal`, every NFC-e item needs tax codes for the product sold. The
+[Tax PRD](tax.md) owns that classification; MRP only has to report its sellable items reliably and
+let the Manager reach a product's tax data from the product page.
+
 ## 3. Target Audience
 
 ### Primary audience
 
 - **Manager:** manages products, categories, brands, balances, recipes, production,
-  accompaniments, and product-dependent commercial configuration for one establishment.
+  accompaniments, and product-dependent commercial configuration for one establishment. On
+  `Scoops Fiscal`, the Manager also picks a product's tax profile from the product's own pages,
+  as defined by Tax.
 
 ### Secondary audience
 
@@ -57,6 +68,8 @@ product and availability boundaries.
   sale.
 - When recording production, I want ingredient consumption and finished-product input to commit
   together, so that a partial failure cannot corrupt inventory.
+- When I register a sellable product on `Scoops Fiscal`, I want to pick its tax profile in the
+  same form, so that the product can be sold as soon as it is saved.
 
 ## 4. Objectives and Success Metrics
 
@@ -67,6 +80,8 @@ product and availability boundaries.
 - Preserve establishment isolation across catalog, inventory, recipes, production, and history.
 - Provide PDV with current product, availability, accompaniment, and commercial-configuration
   facts while keeping sales rules in PDV.
+- On `Scoops Fiscal`, give Tax current sellable-item facts and let Managers reach a product's tax
+  data from its page, without MRP storing tax data.
 
 Success is measured by:
 
@@ -79,7 +94,7 @@ Success is measured by:
 - every recipe view being able to identify current COGS, maximum producible quantity, and the
   limiting ingredient when ingredients are configured;
 - every salable Portion having at least one active size, and products without an active commercial
-  configuration remaining unavailable to PDV.
+  configuration remaining unavailable to PDV;
 
 ## 5. Requirements
 
@@ -90,11 +105,14 @@ stock control, status, and optional operational settings that determine its late
 
 **Actors:** Manager
 
+**Consumes:** the current-plan fact from Billing; the tax profiles and the registration rule from
+Tax PRQ-03 and PRQ-04 for the required registration profile.
+
 **Provides:** Establishment product catalog, category assignments, product stock unit, stock
 control, status, ideal-stock target, negative-stock policy, current single-stock ingredient
 unit cost, the optional initial Resale and Accompaniment sale prices, and the optional initial
 Portion sizes with their sale prices for PRQ-02, PRQ-03,
-PRQ-04, PRQ-05, PRQ-06, PRQ-07, PRQ-08, PRQ-09, PRQ-10, and PDV.
+PRQ-04, PRQ-05, PRQ-06, PRQ-07, PRQ-08, PRQ-09, PRQ-10, PRQ-11, and PDV.
 
 #### Capabilities
 
@@ -138,6 +156,10 @@ PRQ-04, PRQ-05, PRQ-06, PRQ-07, PRQ-08, PRQ-09, PRQ-10, and PDV.
   active size exists. Any invalid size rejects the whole registration and nothing is saved; the
   product and its sizes are created together or not at all. Registration creates no sizes for a
   product that is not a Portion.
+- While the establishment is on `Scoops Fiscal`, the registration of a Portion, a Resale or an
+  Accompaniment with a price above zero requires a tax profile, which Tax validates before the
+  product is saved and assigns right after it is created, as defined in Tax PRQ-04 and in PRQ-11.
+  A missing or invalid profile rejects the registration so that nothing is saved.
 - Products disallow negative stock by default. A Manager may enable `Allow negative stock`, after
   which an initial balance or a write-off may take that product below zero.
 - Products and their facts cannot be displayed or used across establishments.
@@ -161,6 +183,12 @@ PRQ-04, PRQ-05, PRQ-06, PRQ-07, PRQ-08, PRQ-09, PRQ-10, and PDV.
   discarding entered values. Size names must be unique within the registration without case
   sensitivity. Rows typed before Portion is unselected are kept, neither validated nor sent, and
   return if Portion is selected again. The section stacks its fields on narrow screens.
+- On `Scoops Fiscal`, when Portion, Resale or a priced Accompaniment is selected, a `Tax data`
+  section appears before the Stock section with a required `Tax profile` select and the note that
+  the product can be sold and invoiced only with it. The error for a missing profile appears beside
+  the field. The section is absent on `Scoops Completo` and for products without
+  those categories, and a choice made before the categories change is kept and returned like the
+  size rows.
 - Categories appear as selectable cards with checkboxes and dependency guidance. Selecting
   Portion disables Resale with an explanation, and selecting Resale disables Portion.
 - When Manufacturable requires Single stock under the current operating model, selecting it locks
@@ -182,7 +210,7 @@ and exactly one main brand for future automatic write-offs.
 **Consumes:** Product stock control and the product unit default from PRQ-01.
 
 **Provides:** Brand balances, packaging conversion, current unit price, and main-brand selection
-for PRQ-03, PRQ-06, PRQ-07, PRQ-08, PRQ-09, and PRQ-10.
+for PRQ-03, PRQ-06, PRQ-07, PRQ-08, PRQ-09, PRQ-10, and PRQ-11.
 
 #### Capabilities
 
@@ -325,6 +353,8 @@ balances and stock status from PRQ-03; production capacity from PRQ-06.
 - Empty results distinguish an establishment with no products from filters with no matches.
 - Operators may use the product listing and its filters read-only. Product registration,
   edits, status changes, and product-management shortcuts remain Manager-only.
+- Tax-data filters and bulk tax-profile assignment are not part of this listing; they belong to
+  the `Products` tab of the Tax module's `Fiscal` area.
 
 #### Experience
 
@@ -348,10 +378,11 @@ Operators can inspect product information without changing it.
 
 **Actors:** Manager, Operator
 
-**Consumes:** Product catalog, categories, unit, status, and stock-control facts from PRQ-01.
+**Consumes:** Product catalog, categories, unit, status, and stock-control facts from PRQ-01;
+the hosted `Tax data` card from PRQ-11; the current-plan fact from Billing.
 
 **Provides:** Product-page context and recoverable settings-change state for PRQ-06, PRQ-08,
-PRQ-09, and PRQ-10.
+PRQ-09, PRQ-10, and PRQ-11.
 
 #### Capabilities
 
@@ -395,7 +426,8 @@ PRQ-09, and PRQ-10.
   Accompaniment and Resale retains the Resale Prices tab without an Accompaniment price field.
 - Settings contains Basic Information, read-only Stock Control with editable negative-stock
   policy, Categories, Internal Notes, and Danger Zone. Product removal is available from the
-  Danger Zone rather than from the header.
+  Danger Zone rather than from the header. On `Scoops Fiscal`, Settings also contains the
+  `Tax data` card hosted under PRQ-11, before Internal Notes; no new tab is added.
 - Operators see authorized product facts in a read-only presentation. Editable fields, status
   controls, stock-policy controls, creation shortcuts, and the Danger Zone are hidden.
 - Unit-change and deletion dialogs explain affected records before confirmation.
@@ -521,7 +553,7 @@ context from PRQ-05.
 
 **Provides:** Accompaniment types, Portion-accompaniment links, global accompaniments,
 Accompaniment-side management of linked Portions, per-portion consumption, and brand context
-for PRQ-09, PRQ-10, and PDV.
+for PRQ-09, PRQ-10, PRQ-11, and PDV.
 
 #### Capabilities
 
@@ -667,7 +699,7 @@ product-page context from PRQ-05; accompaniment links from PRQ-08.
 
 **Provides:** Accompaniment link and global sale prices, active Portion sizes and their sale prices,
 Resale packaging and brand availability, and current operating-cost facts
-for PRQ-10, PDV, and Analytics.
+for PRQ-10, PRQ-11, PDV, and Analytics.
 
 #### Capabilities
 
@@ -759,6 +791,7 @@ PRQ-01, PRQ-02, PRQ-05, PRQ-06, PRQ-08, and PRQ-09.
 - Operators receive only the Products destination from MRP and cannot access MRP administration,
   production, Price Modifiers, or Accompaniment Types. Managers retain the existing MRP navigation
   and contextual Accompaniment Types access.
+- Product, size or brand removal never alters documents Tax has already issued.
 - MRP navigation provides Products context without unnecessary sub-navigation. Dashboard, PDV,
   Order History, and Price Modifiers remain destinations of their owning product areas;
   Accompaniment Types is reached contextually rather than from the global sidebar.
@@ -798,6 +831,52 @@ PRQ-01, PRQ-02, PRQ-05, PRQ-06, PRQ-08, and PRQ-09.
 - Tables, cards, and modals do not overlap or clip content on smaller screens. Components, tokens,
   icons, focus behavior, and readable state styling follow the design system.
 
+---
+
+### PRQ-11 — Sellable Items for Tax
+
+**Outcome:** Tax always knows which items the establishment sells, and Managers reach a product's
+tax data from the product's own pages without MRP storing any of it.
+
+**Actors:** Manager, Operator
+
+**Consumes:** the current-plan fact from Billing; categories, stock control and status from
+PRQ-01; brands from PRQ-02; product-page context from PRQ-05; accompaniment links and global
+settings from PRQ-08; sizes, Resale configuration and accompaniment prices from PRQ-09; tax
+profiles from Tax PRQ-03; product tax data, item codes, barcodes and completeness from Tax PRQ-04.
+
+**Provides:** sellable-item facts consumed by Tax PRQ-04; the hosting of Tax's registration field
+and `Tax data` card in PRQ-01 and PRQ-05.
+
+#### Capabilities
+
+- **Sellable items:** MRP provides each product's sellable items: each Portion size, each brand of
+  a By-brand Resale, a Single-stock Resale product, and an Accompaniment product, with their
+  current names, product, category and status.
+- **Invoiceable products:** MRP states whether each product is a Portion, a Resale, or an
+  Accompaniment with at least one link or global setting priced above zero, the facts Tax uses to
+  decide which products need tax data.
+- **Changes:** creating, renaming, deactivating or removing a product, size or brand, and changing
+  categories or accompaniment prices, update the sellable-item facts that Tax reads.
+- **Hosting:** on `Scoops Fiscal`, product registration hosts Tax's required tax-profile field, and
+  the product's Settings tab hosts Tax's `Tax data` card. MRP stores none of their values and
+  applies none of their rules.
+- **Independence:** MRP registration and edits never depend on Tax; a Tax failure never rejects or
+  reverts an MRP change.
+- **Plan visibility:** the hosted field and card appear only on `Scoops Fiscal`.
+- **Multi-tenancy:** sellable-item facts belong exclusively to one establishment.
+
+#### Experience
+
+- On `Scoops Fiscal`, the Settings tab of an invoiceable product shows the `Tax data` card, as
+  defined in Tax PRQ-04; a product that is not invoiceable shows a short note that it needs no tax
+  data. On `Scoops Completo` the card is absent.
+- Operators see the card read-only.
+- On `Scoops Fiscal`, a category change or a first Accompaniment price above zero that makes a
+  product invoiceable without a profile states, before saving, that the product will be blocked
+  from sale until it gets one.
+- The registration section is described in PRQ-01.
+
 ## 6. Product Dependency Graph
 
 An edge points from the provider to the requirement or module that consumes its capability or
@@ -818,6 +897,9 @@ flowchart LR
     R8[PRQ-08 Accompaniments]
     R9[PRQ-09 Commercial Settings]
     R10[PRQ-10 Navigation and Changes]
+    R11[PRQ-11 Sellable Items for Tax]
+    Tax[Tax]
+    Billing[Billing]
 
     R1 --> R2
     R1 --> R3
@@ -859,7 +941,23 @@ flowchart LR
     R6 --> R10
     R8 --> R10
     R9 --> R10
+    Billing --> R1
+    Billing --> R5
+    Billing --> R11
+    R1 --> R11
+    R2 --> R11
+    R5 --> R11
+    R8 --> R11
+    R9 --> R11
+    Tax --> R1
+    Tax --> R11
+    R11 --> R1
+    R11 --> R5
+    R11 --> Tax
 ```
+
+Tax consumes the sellable-item facts of PRQ-11 and provides the registration profile field and the
+`Tax data` card that PRQ-01 and PRQ-05 host.
 
 ## 7. User Journeys
 
@@ -994,6 +1092,19 @@ flowchart LR
 6. Products from other registrations and retained operational, audit, and order history remain
    unchanged.
 
+### Journey K — Manager registers a product with its tax profile
+
+1. On `Scoops Fiscal`, the Manager registers a Portion, a Resale or a priced Accompaniment.
+2. The `Tax data` section requires a `Tax profile`.
+3. The Manager picks a profile and registers the product:
+   - Success: the product is created with its profile and can be sold at once.
+   - Failure: a missing profile, or any other invalid value under PRQ-01, is shown beside its
+     field, and nothing is saved.
+4. The Manager can later change the profile in the product's `Tax data` card.
+5. The journey ends.
+
+Tax profiles, bulk classification and the other fiscal journeys are in the [Tax PRD](tax.md).
+
 ## 8. Out of Scope
 
 - PDV cart, sale processing, sales write-off rules, and order history.
@@ -1016,6 +1127,8 @@ flowchart LR
 - Automatic composition of cups, lids, spoons, and disposables.
 - Monitoring of Resale products.
 - Accompaniment type `Base`; the Portion is already the order base.
+- Tax profiles, product tax data, item codes, barcodes, tax-data filters and bulk assignment, and
+  every tax rule; the [Tax module](tax.md) owns them.
 
 ### Discarded during definition
 
@@ -1030,3 +1143,6 @@ flowchart LR
 - **Unscoped recipe brand:** replaced by an optional recipe-line brand selection for By-brand
   ingredients, with the current main brand retained as the default and legacy fallback.
 - **Mixed visual weight units:** replaced by grams throughout the current approved experience.
+- **Tax data owned by MRP:** the earlier tax-profile and product-tax-data requirements moved to
+  the Tax module, which owns product classification; MRP keeps only the sellable-item facts and
+  hosts Tax's field and card. Their discarded alternatives are recorded in the Tax PRD.

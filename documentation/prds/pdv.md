@@ -20,6 +20,14 @@ returned consumption whose current product and, when applicable, brand stock tar
 records skipped restoration facts for deleted targets, records loss and cancellation facts and
 keeps the order available in history with a `Canceled` status.
 
+Establishments on the Billing `Scoops Fiscal` plan also issue an NFC-e for their sales. The
+[Tax module](tax.md) owns that issuance; PDV records whether each order is a counter sale or a
+remote order, collects the buyer's CPF or CNPJ and address when Tax requires them, blocks products
+whose tax data is incomplete, hands registered and canceled orders to Tax, prints the DANFE and
+shows each order's invoice status and the actions Tax offers. Issuance starts right after
+registration and never undoes a sale. Establishments on `Scoops Completo` keep the PDV without
+invoicing.
+
 ## 2. Problem and Opportunity
 
 Ice cream shops need to combine sizes, quantities, accompaniments and packaging while keeping
@@ -35,7 +43,8 @@ optional channel pricing and snapshots that survive later registration changes o
 
 According to their official pages, Brazilian food-service and point-of-sale competitors commonly
 combine POS, inventory, cash, finance, delivery and tax issuance. Scoops does not seek to
-replicate that breadth in the MVP:
+replicate that breadth in the MVP; it adds only tax issuance for the establishment's own sales,
+owned by the Tax module and sold separately through the Billing `Scoops Fiscal` plan:
 
 | Solution | Audience | Value proposition and features | Public price | Relevant limitation or inference |
 | --- | --- | --- | --- | --- |
@@ -56,6 +65,11 @@ discount. Although source-based inference suggests product-specific channel pric
 flexible model used by mature solutions, the confirmed MVP decision is one global percentage per
 channel without product exceptions.
 
+Establishments that must document their counter sales want the NFC-e issued from the
+registered order instead of typing each sale again elsewhere. The [Tax PRD](tax.md) owns that
+problem; PDV only supplies the sale and shows its invoice situation. The Billing PRD owns the
+commercial positioning of `Scoops Fiscal`.
+
 ## 3. Target Audience
 
 ### Primary audience
@@ -72,8 +86,8 @@ who need to assemble and record orders during service.
 
 - Chains and franchises that depend on advanced multi-store management.
 - Restaurants that need tables, controls, kitchen or bill division.
-- Operations that require cash management, payment processing, tax issuance or operation
-  offline on first launch.
+- Operations that require cash management, payment processing or operation offline on first
+  launch.
 
 ### Context of use
 
@@ -91,6 +105,8 @@ who need to assemble and record orders during service.
 - Apply different prices per commercial context without duplicating products.
 - Avoid negative stock and partial write-offs.
 - Consult who registered a sale, when, for what amount and how it was paid.
+- See whether each sale received its tax document, without the counter stopping when a
+  document fails.
 
 ### Jobs to Be Done
 
@@ -111,6 +127,12 @@ who need to assemble and record orders during service.
   fixed price for the Combo, to promote it without changing the product registration.
 - When an order meets more than one offer, I want the system to choose
   automatically the greatest savings, so as not to depend on operator calculations.
+- When I take an order by phone or delivery in a `Scoops Fiscal` establishment, I want to record
+  the buyer's CPF or CNPJ and address in the cart, so that the order receives a valid NFC-e.
+- When a buyer asks for their CPF on the note, I want to type it in the cart, so that the note
+  carries it without creating a customer record.
+- When I open an order, I want to see its invoice status and what to do about it, so that I know
+  whether the sale is documented.
 
 ## 4. Objectives and Success Metrics
 
@@ -122,6 +144,8 @@ who need to assemble and record orders during service.
   retried registration.
 - Preserve readable commercial and operational history after products, brands, sizes,
   accompaniments, channels or discounts change or are deleted.
+- In `Scoops Fiscal` establishments, hand every registered order to Tax without slowing or
+  blocking registration.
 
 ### Success metrics
 
@@ -133,6 +157,8 @@ who need to assemble and record orders during service.
   stock write-off from a retry.
 - Displayed and persisted prices, discounts, subtotals and totals use the same calculation and
   rounding rules.
+- Order registration in `Scoops Fiscal` establishments meets the same 3-second goal, because
+  invoice issuance runs in Tax after registration.
 
 ## 5. Requirements
 
@@ -207,7 +233,8 @@ sale category.
 **Actors:** Operator, Manager
 
 **Consumes:** product, category, size, brand, accompaniment, base-price and availability facts
-from the MRP module.
+from the MRP module; product tax-data completeness from Tax PRQ-04; the invoicing-active fact
+from Tax PRQ-08.
 
 **Provides:** eligible product catalog and product availability consumed by PRQ-03, PRQ-04 and
 PRQ-05.
@@ -244,11 +271,19 @@ PRQ-05.
 - **Stock not reserved:** viewing or adding a product to the cart is not
   reserve balance.
 - **Repeated inclusion:** available products can be added again with independent configurations.
+- **Missing tax profile:** while invoicing is active, a product without complete tax data under
+  Tax PRQ-04 is unavailable for sale. Unlike other unavailable products, it stays visible in the
+  grid, disabled, so a Manager can fix it; it cannot be added to the cart. A paid Accompaniment
+  without complete tax data is disabled as an option, and its Portion stays sellable. Counts
+  include these products.
 - **Multi-tenancy:** only products from the current ice cream shop can be displayed.
 
 #### Experience
 
 - **Grid:** products must be presented on quick selection cards.
+- **Missing tax profile:** the card shows `No tax profile` with an icon and is disabled. For
+  Managers it offers `Choose tax profile`, which opens the Tax assign dialog for that product and
+  enables the card on success; Operators see that a Manager must fix it.
 - **Search:** must filter by name.
 - **Filters:** must offer `All`, `Portions` and `Resales`.
 - **Identification:** the card must display name, commercial category and
@@ -509,8 +544,9 @@ authoritative facts.
 **Actors:** Operator, Manager
 
 **Consumes:** current channel configuration from PRQ-01, the cart from PRQ-05, calculated prices
-from PRQ-06, active Combo definitions from PRQ-13, applied Combo facts from PRQ-14 and current
-product, brand, price and stock availability from the MRP module.
+from PRQ-06, active Combo definitions from PRQ-13, applied Combo facts from PRQ-14, current
+product, brand, price and stock availability from the MRP module, and current product tax-data
+completeness and the invoicing state from Tax PRQ-04 and PRQ-08.
 
 **Provides:** a current, all-or-nothing registration decision and reviewed order values consumed
 by PRQ-08.
@@ -540,6 +576,8 @@ by PRQ-08.
 - **No exception:** there is no configuration to allow sales below zero.
 - **Total blocking:** insufficiency in any component blocks the entire order.
 - **No partial write-off:** no movement is maintained after failure.
+- **Tax data:** while invoicing is active, an order with an invoiceable item whose tax data is no
+  longer complete under Tax PRQ-04 is refused at registration, like an insufficient item.
 - **Cart preserved:** channel, Combo or stock failures do not discard cart items.
 - **Retry:** the operator must confirm again after the correction.
 
@@ -553,6 +591,8 @@ by PRQ-08.
 - **Combo changed:** must inform that the discounts have been recalculated and
   request a review of the values.
 - **Insufficient item:** must be highlighted in the cart.
+- **Item without tax profile:** must be highlighted in the cart with `No tax profile`, offering
+  the Operator to remove it and the Manager to choose its profile.
 - **Details:** must inform product or brand, quantity required,
   available and missing.
 - **Example message:** `Insufficient stock of Granola Frooty: required
@@ -573,11 +613,13 @@ with all stock consumption in one atomic transaction.
 **Actors:** Operator, Manager
 
 **Consumes:** the current cart from PRQ-05, channel-adjusted prices from PRQ-06, the current
-registration decision from PRQ-07, applied Combo facts from PRQ-14, and current component-level
-operating-cost facts from MRP.
+registration decision from PRQ-07, applied Combo facts from PRQ-14, current component-level
+operating-cost facts from MRP, the sale type from PRQ-17, the invoicing-active fact from Tax
+PRQ-08 and the invoice view from PRQ-18.
 
 **Provides:** completed, numbered order facts, atomic stock-consumption facts, and the
-registration-time cost facts consumed by PRQ-09.
+registration-time cost facts consumed by PRQ-09; the registered-order fact, with its total,
+sale type, buyer identification and `Print receipt` choice, consumed by Tax PRQ-05 and PRQ-06.
 
 #### Capabilities
 
@@ -606,13 +648,23 @@ registration-time cost facts consumed by PRQ-09.
   as the main reference.
 - **Immutability:** the order cannot be edited, reversed or deleted in MVP;
   cancellation follows PRQ-15 and does not alter preserved snapshots.
-- **Success:** clears the cart, including the selected channel and payment method, only after
-  confirmation from the server.
+- **Sale type and identification:** while invoicing is active, the order records the sale type
+  of PRQ-17 in the same atomic transaction, and registration is refused while a required buyer
+  identification or address is missing or invalid. The identification and the `Print receipt`
+  choice are handed to Tax with the registered-order fact.
+- **Invoicing outside the transaction:** registration never waits for, depends on or is undone
+  by invoice issuance, which Tax starts after the atomic transaction completes.
+- **Success:** clears the cart, including the selected channel, payment method, sale type and
+  buyer identification, only after confirmation from the server.
 - **Failure:** does not create order or maintain any write-off.
 
 #### Experience
 
 - **Final dialog:** must allow `Return to cart` or `Register order`.
+- **Invoice summary:** while invoicing is active, the summary also states the sale type, the
+  masked buyer identification and whether an NFC-e will be issued, and offers `Print receipt`, on by default.
+- **Invoice status after success:** the success view shows the invoice status as defined in
+  PRQ-18.
 - **Prevention of double sending:** during processing, the action must be
   blocked and indicate charging.
 - **Success:** should display `Order #<number> registered successfully` and initiate a
@@ -637,11 +689,11 @@ at the time an order is registered.
 **Actors:** Operator, Manager
 
 **Consumes:** channel facts from PRQ-01, calculated prices from PRQ-06, completed order and stock
-consumption facts from PRQ-08, applied Combo facts from PRQ-14 and product configuration facts
+consumption facts from PRQ-08, the sale type from PRQ-17, applied Combo facts from PRQ-14 and product configuration facts
 from the MRP module.
 
-**Provides:** immutable order snapshots consumed by PRQ-10 and Analytics, including reconciled
-commercial, cancellation, cost, and cost-completeness facts.
+**Provides:** immutable order snapshots consumed by PRQ-10, Tax PRQ-06 and Analytics, including
+reconciled commercial, cancellation, cost, and cost-completeness facts.
 
 #### Capabilities
 
@@ -716,7 +768,8 @@ open their immutable details.
 **Actors:** Operator, Manager
 
 **Consumes:** active and historical channel identity from PRQ-01, immutable order snapshots from
-PRQ-09 and establishment access from the Identity module.
+PRQ-09, the invoice view from PRQ-18, pending-obligation access from Tax PRQ-08 and
+establishment access from the Identity module.
 
 #### Capabilities
 
@@ -746,9 +799,10 @@ PRQ-09 and establishment access from the Identity module.
 
 - **Filters:** search, period, channel, payment method and status must appear above the listing.
 - **Line:** must display number, date, time, operator, channel, payment method, number of items
-  and total.
+  and total, plus the invoice status of PRQ-18 for orders that have one.
 - **Detail:** must present payment method, items, configurations, quantities, prices,
-  subtotals, consumption and total.
+  subtotals, consumption and total, plus the invoice card defined in PRQ-18 when the order has
+  an invoice.
 - **No channel:** must be filterable and displayed as `No channel`.
 - **Loading:** must use skeletons or equivalent indicator.
 - **General empty status:** should inform you that there are no orders yet.
@@ -786,6 +840,8 @@ consumed by PRQ-01, PRQ-10, PRQ-13 and PRQ-15.
   (Products, `Sales channels`, `Discounts`). A label is not an entry, cannot be opened or
   expanded, and is not displayed when all of its entries are hidden for the profile. Operators may
   open all four areas; `Sales channels` and `Discounts` are read-only for them.
+- **Fiscal area:** the `Fiscal` sidebar entry and every fiscal permission belong to Tax PRQ-01.
+  Operators choose the sale type at checkout and can view invoice status.
 - **Operator:** can assemble, register and consult orders.
 - **Manager:** has Operator permissions and manages channels and discounts. Operators may view
   channel and discount records but cannot manage them.
@@ -1045,10 +1101,12 @@ the original commercial and operational history.
 **Actors:** Manager
 
 **Consumes:** registered order and immutable stock-consumption facts from PRQ-08 and PRQ-09;
-establishment access and Manager authorization from Identity; current stock facts from MRP.
+establishment access and Manager authorization from Identity; current stock facts from MRP;
+the invoice view from PRQ-18 and pending-obligation access from Tax PRQ-08.
 
 **Provides:** canceled order facts, per-line stock disposition facts, and restored stock facts
-consumed by PRQ-10 and future operational history.
+consumed by PRQ-10 and future operational history; the canceled-order fact consumed by Tax
+PRQ-07.
 
 #### Capabilities
 
@@ -1084,6 +1142,10 @@ consumed by PRQ-10 and future operational history.
   snapshots.
 - **No refunds:** cancellation does not refund or reverse payments in the MVP because payment
   is not part of PDV.
+- **Invoice cancellation:** cancelling an order that has an NFC-e hands the canceled-order fact
+  to Tax PRQ-07 after this requirement's atomic transaction completes. Tax cancels the document
+  within the legal window; its outcome never changes the cancellation's atomic outcome, and its
+  failure never reverts it.
 - **Multi-tenancy:** cancellation is limited to orders in the current establishment.
 
 #### Experience
@@ -1092,7 +1154,8 @@ consumed by PRQ-10 and future operational history.
 - **Confirmation:** dialog shows order number, date/time, item count, total, optional reason,
   and a `Return to stock` / `Record as loss` choice for every sold order line. It
   warns that the order remains in history with status `Canceled` while products, channel and
-  values remain preserved.
+  values remain preserved. When the order has an NFC-e, it also states whether Tax will cancel
+  it or, after the window, keep it authorized for the accountant to handle the return.
 - **Success:** details show `Canceled`, cancellation timestamp, canceling Manager, optional
   reason and each line's returned or loss outcome. Skipped restorations remain auditable
   cancellation facts but are not displayed in order details.
@@ -1107,14 +1170,15 @@ consumed by PRQ-10 and future operational history.
 
 ### PRQ-16 — Order Printing
 
-**Outcome:** A user can print a non-fiscal copy of saved order details for physical
-operations.
+**Outcome:** A user can print the order's DANFE when its invoice exists, or otherwise a
+non-fiscal copy of saved order details, for physical operations.
 
 **Actors:** Manager, Operator
 
-**Consumes:** immutable order snapshots from PRQ-09 and order access from PRQ-10.
+**Consumes:** immutable order snapshots from PRQ-09, order access from PRQ-10 and the invoice
+view from PRQ-18.
 
-**Provides:** a print-ready representation of saved order details.
+**Provides:** a print-ready representation of saved order details or of the order's DANFE.
 
 #### Capabilities
 
@@ -1128,10 +1192,19 @@ operations.
   provider.
 - **Non-fiscal:** the printed order copy is operational documentation and does not issue a
   fiscal receipt or tax document.
+- **DANFE:** when the order's NFC-e is `Authorized` or `In contingency` under Tax PRQ-06, the same
+  single print action prints the DANFE of that document instead of the non-fiscal copy; a
+  contingency DANFE carries the contingency notice.
+- **Automatic DANFE:** the DANFE prints automatically once the NFC-e is `Authorized` or
+  `In contingency`, unless the Operator turned off `Print receipt` for that sale; a contingency DANFE
+  always prints, as Tax PRQ-06 requires.
+- **Canceled invoice:** after Tax PRQ-07 cancels the NFC-e, the print action returns to the
+  non-fiscal copy.
 
 #### Experience
 
-- The successful order-registration view and order-detail pages offer `Print order`.
+- The successful order-registration view and order-detail pages offer `Print order`, labeled
+  `Print DANFE` while the DANFE applies.
 - The print representation includes the saved order identity, payment method or
   `Not informed`, items, quantities, prices and totals, along with the channel and lifecycle
   status when present.
@@ -1139,6 +1212,103 @@ operations.
   printer and print settings.
 - **Accessibility:** the print action has an accessible name, visible keyboard focus and
   supports keyboard activation.
+
+---
+
+### PRQ-17 — Sale Type and Buyer Identification
+
+**Outcome:** While invoicing is active, every order records whether it was a counter sale or a
+remote order and carries the buyer identification Tax requires, collected in the cart without
+creating a customer record.
+
+**Actors:** Operator, Manager
+
+**Consumes:** the invoicing state from Tax PRQ-08; the identification rules, state limit and
+delivery rule from Tax PRQ-05; the cart from PRQ-05.
+
+**Provides:** the order's sale type, recorded with the registered order by PRQ-08 and consumed by
+PRQ-09 and Tax PRQ-05; the buyer identification, handed by PRQ-08 to Tax PRQ-05 and PRQ-06.
+
+#### Capabilities
+
+- **Availability:** the sale type and the identification controls exist only while invoicing is
+  active under Tax PRQ-08; other orders have neither.
+- **Sale type:** `Counter sale`, the default for every new cart, or `Remote order`, for orders
+  placed by phone, app or message. A remote order is `Delivery` or `Pickup`.
+- **Operator's choice:** the Operator chooses the sale type; it is not inferred from the sales
+  channel.
+- **Buyer identification:** the cart offers an optional CPF or CNPJ field for buyers who ask for
+  it. It is required for a remote order and for an order whose total is equal to or above the
+  state limit, as defined in Tax PRQ-05. A remote order also requires the buyer's address.
+- **Validation:** the CPF or CNPJ check digits and the address fields are validated before
+  registration; an invalid or missing required value blocks registration with its reason.
+- **Not part of the order:** the CPF or CNPJ and the address are handed to Tax with the
+  registered-order fact and stored only with the invoice; they are not part of the order
+  snapshot, order search or any customer record, and they are never suggested in another cart.
+  The sale type is part of the order snapshot.
+- **Reset:** a successful registration resets the next cart to `Counter sale` with empty
+  identification.
+
+#### Experience
+
+- **Cart:** a labeled `Counter sale` / `Remote order` radio group sits beside the cart summary,
+  with `Delivery` / `Pickup` under `Remote order`. A `CPF/CNPJ on invoice` field is always
+  visible; it is marked required, with the reason, for a remote order or when the total reaches
+  the state limit.
+- **Address:** a remote order asks for the address in a dialog with postal code, street, number,
+  optional complement, district, city and state, with errors beside each field; the cart shows
+  the saved address as a summary the Operator can edit.
+- **No invoice ahead of time:** when Tax PRQ-05 marks the order `No invoice`, for a delivery in a
+  state that does not accept NFC-e for delivery or an address outside the state, the cart states
+  it before registration.
+- **Confirmation:** the summary states the sale type, the masked buyer identification when
+  present, and whether an NFC-e will be issued, and offers `Print receipt`, on by default, which the Operator
+  turns off for buyers who decline the printed receipt.
+- **Responsiveness:** the controls stay usable on desktop, tablet and mobile.
+- **Accessibility:** each group and field has a label, required fields are announced with their
+  reason, and errors are associated with their field.
+
+---
+
+### PRQ-18 — Invoice Status in Sales
+
+**Outcome:** Operators and Managers see each order's invoice situation where they work with
+orders, and Managers reach the Tax action that fixes it.
+
+**Actors:** Operator, Manager
+
+**Consumes:** eligibility from Tax PRQ-05; invoice status and document facts from Tax PRQ-06;
+cancellation facts from Tax PRQ-07; the invoicing-active fact and pending-obligation access from
+Tax PRQ-08.
+
+**Provides:** the invoice views consumed by PRQ-08, PRQ-10, PRQ-15 and PRQ-16.
+
+#### Capabilities
+
+- **Read only:** PDV shows Tax facts and never decides, issues, retries or cancels a document
+  itself; Manager actions on an invoice are Tax capabilities offered from the order.
+- **Scope:** an order registered while invoicing was inactive shows no invoice information.
+- **Authorization:** Managers see the Tax actions their profile allows; Operators see the status
+  and that a Manager must act.
+- **Multi-tenancy:** only invoices of the current establishment's orders are shown.
+
+#### Experience
+
+- **Order registered:** the success view shows the invoice status as it changes, without
+  reloading, and never states that a document is authorized before it is.
+- **Orders list:** each order with an invoice shows its status label: `Pending`,
+  `In contingency`, `Authorized`, `Rejected`, `Canceled`, `Cancellation rejected` or
+  `No invoice`.
+- **Invoice card:** order details show the NFC-e number, status and XML download and, per state:
+  - `Rejected`: the SEFAZ reason in plain language and, for Managers, `Issue again`;
+  - `Pending` and `In contingency`: that no action is needed;
+  - `No invoice`: the reason, `The state does not allow NFC-e for delivery` or
+    `Address outside the state`, and that the sale must be documented another way;
+  - `Authorized` after the cancellation window of a canceled order: the notice
+    `Cancellation window closed — the return must be handled with the accountant`;
+  - `Cancellation rejected`: the reason and, for Managers while the window is open, `Try again`.
+- **Responsiveness:** the status labels and invoice card work on desktop, tablet and mobile.
+- **Accessibility:** status changes are announced, and statuses are not conveyed by color alone.
 
 ---
 
@@ -1153,6 +1323,7 @@ flowchart LR
     Identity["Identity module"]
     MRP["MRP module"]
     Analytics["Analytics module"]
+    Tax["Tax module"]
     R01["PRQ-01 Sales channels"]
     R02["PRQ-02 Sale catalog"]
     R03["PRQ-03 Portion configuration"]
@@ -1168,6 +1339,8 @@ flowchart LR
     R14["PRQ-14 Combo application"]
     R15["PRQ-15 Order cancellation"]
     R16["PRQ-16 Order printing"]
+    R17["PRQ-17 Sale type"]
+    R18["PRQ-18 Invoice status in sales"]
 
     Identity --> R01
     Identity --> R10
@@ -1220,6 +1393,24 @@ flowchart LR
     R15 --> Analytics
     R09 --> R16
     R10 --> R16
+    Tax --> R02
+    Tax --> R08
+    Tax --> R17
+    Tax --> R18
+    Tax --> R10
+    Tax --> R15
+    Tax --> R07
+    R05 --> R17
+    R17 --> R08
+    R17 --> R09
+    R17 --> Tax
+    R08 --> Tax
+    R09 --> Tax
+    R15 --> Tax
+    R18 --> R08
+    R18 --> R10
+    R18 --> R15
+    R18 --> R16
 ```
 
 ## 7. User Journeys
@@ -1371,7 +1562,9 @@ flowchart LR
    - write-off of all stocks.
 7. The system displays `Order #<number> registered successfully`.
 8. The Operator can select `Print order` to print a non-fiscal copy through the local
-   browser or operating-system print dialog.
+   browser or operating-system print dialog. In a `Scoops Fiscal` establishment with invoicing
+   active, the Operator first chooses the sale type of PRQ-17, and the invoice continues as Tax
+   Journeys E and F.
 9. The system cleans the cart, including the channel and payment method.
 10. The journey ends.
 
@@ -1456,6 +1649,24 @@ flowchart LR
 8. Failure: order remains `Registered`, no partial stock restoration, loss record or
    skipped-restoration record is maintained, and the Manager can retry.
 9. A canceled order cannot be edited, reactivated, canceled again or deleted.
+10. When the order has an NFC-e, the journey continues as Tax Journey K or L.
+
+### Journey R — Operator registers a remote order
+
+1. With invoicing active, the Operator assembles a phone or delivery order.
+2. In the cart, the Operator changes the sale type to `Remote order` and chooses `Delivery` or
+   `Pickup`.
+3. The cart marks `CPF/CNPJ on invoice` required and opens the address form.
+4. The Operator fills them in, and the system validates:
+   - Success: registration is allowed, and the summary shows the masked identification.
+   - Failure: errors appear beside each field and registration stays blocked.
+5. The Operator registers the order; the next cart starts as `Counter sale` with empty
+   identification.
+6. Tax issues an identified NFC-e, as in Tax Journey F, and the DANFE prints automatically.
+7. The journey ends.
+
+The other invoicing journeys, including the issuer setup, held and rejected invoices, SEFAZ
+contingency, cancellation and the monthly XML files, are in the [Tax PRD](tax.md).
 
 ---
 
@@ -1482,15 +1693,19 @@ flowchart LR
 - Validity, start date, end date or discount scheduling.
 - Manual selection, application or removal of Combo by the Operator.
 - Free observations per item or order.
-- Fiscal receipt, coupon or tax document.
-- NFC-e, SAT, NF-e or other tax integrations.
+- Issuing, retrying or cancelling tax documents, the issuer setup, tax profiles and product tax
+  data; the [Tax module](tax.md) owns them, and its out-of-scope list covers invoicing limits.
+- A customer registry: the buyer identification collected for invoices is stored only with the
+  invoice and never reused.
 - Integration with iFood, Rappi, WhatsApp, machines or other systems.
 - Automatic import of external orders.
-- Offline operation and later synchronization.
+- Offline operation and later synchronization; the offline contingency of Tax PRQ-06 covers
+  only SEFAZ being unavailable, not Scoops.
 - Specific price or percentage per `product + channel`.
 - More than one channel or modifier in the same order.
 - Separate manual channel changer.
-- Reports and indicators outside the Analytics Dashboard, and every export format.
+- Reports and indicators outside the Analytics Dashboard, and every export format other than
+  the XML downloads of the Tax module.
 - Persistent order drafts.
 - Stock reservation when adding to cart.
 - Configuration of products, sizes, brands, accompaniments or stock within
@@ -1546,3 +1761,14 @@ flowchart LR
   cart beside the channel, and the dialog only displays the choice.
 - **Inferring a method for earlier orders:** discarded because it would rewrite history with
   data that was never recorded; those orders show `Not informed`.
+- **Previous rule:** fiscal receipts and NFC-e, SAT, NF-e or other tax integrations were out of
+  scope. Replaced by invoicing for establishments on `Scoops Fiscal`, owned by the Tax module.
+- **Invoicing requirements inside PDV:** the earlier fiscal setup, issuance, cancellation and
+  entitlement requirements moved to the Tax module, so PDV keeps only the sale type and the
+  invoice views; their discarded alternatives are recorded in the Tax PRD.
+- **Company buyer form with NF-e in the cart:** discarded with NF-e; a company may still give its
+  CNPJ in the identification field.
+- **Previous rule — DANFE printed only on request:** replaced by automatic printing with
+  `Print receipt` on by default, because the law requires the printed receipt unless the buyer declines it.
+- **Offer both the DANFE and the non-fiscal copy:** discarded because the Operator could hand
+  over the wrong document.
