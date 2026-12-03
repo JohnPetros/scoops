@@ -1237,8 +1237,9 @@ PRQ-09 and Tax PRQ-05; the buyer identification, handed by PRQ-08 to Tax PRQ-05 
   placed by phone, app or message. A remote order is `Delivery` or `Pickup`.
 - **Operator's choice:** the Operator chooses the sale type; it is not inferred from the sales
   channel.
-- **Buyer identification:** the cart offers an optional CPF field for buyers who ask for it; a
-  CNPJ typed there makes the order `No invoice` as a company buyer, as defined in Tax PRQ-05. It is required for a remote order and for an order whose total is equal to or above the
+- **Buyer identification:** the cart offers an optional CPF or CNPJ field for buyers who ask for
+  it; a CPF goes on the NFC-e, and a CNPJ makes the order `No invoice` as a company buyer, as
+  defined in Tax PRQ-05. It is required for a remote order and for an order whose total is equal to or above the
   state limit, as defined in Tax PRQ-05. A remote order also requires the buyer's address.
 - **Validation:** the CPF or CNPJ check digits and the address fields are validated before
   registration; an invalid or missing required value blocks registration with its reason.
@@ -1252,7 +1253,7 @@ PRQ-09 and Tax PRQ-05; the buyer identification, handed by PRQ-08 to Tax PRQ-05 
 #### Experience
 
 - **Cart:** a labeled `Counter sale` / `Remote order` radio group sits beside the cart summary,
-  with `Delivery` / `Pickup` under `Remote order`. A `CPF on invoice` field is always
+  with `Delivery` / `Pickup` under `Remote order`. A `CPF or CNPJ on invoice` field is always
   visible; it is marked required, with the reason, for a remote order or when the total reaches
   the state limit. A valid CNPJ in it shows that the order will have no NFC-e because a company
   buyer needs an NF-e.
@@ -1662,7 +1663,7 @@ flowchart LR
 1. With invoicing active, the Operator assembles a phone or delivery order.
 2. In the cart, the Operator changes the sale type to `Remote order` and chooses `Delivery` or
    `Pickup`.
-3. The cart marks `CPF on invoice` required and opens the address form.
+3. The cart marks `CPF or CNPJ on invoice` required and opens the address form.
 4. The Operator fills them in, and the system validates:
    - Success: registration is allowed, and the summary shows the masked identification.
    - Failure: errors appear beside each field and registration stays blocked.
