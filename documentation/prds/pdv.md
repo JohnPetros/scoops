@@ -22,7 +22,7 @@ keeps the order available in history with a `Canceled` status.
 
 Establishments on the Billing `Scoops Fiscal` plan also issue an NFC-e for their sales. The
 [Tax module](tax.md) owns that issuance; PDV records whether each order is a counter sale or a
-remote order, collects the buyer's CPF or CNPJ and address when Tax requires them, blocks products
+remote order, collects the buyer's CPF and address when Tax requires them, blocks products
 whose tax data is incomplete, hands registered and canceled orders to Tax, prints the DANFE and
 shows each order's invoice status and the actions Tax offers. Issuance starts right after
 registration and never undoes a sale. Establishments on `Scoops Completo` keep the PDV without
@@ -128,7 +128,7 @@ who need to assemble and record orders during service.
 - When an order meets more than one offer, I want the system to choose
   automatically the greatest savings, so as not to depend on operator calculations.
 - When I take an order by phone or delivery in a `Scoops Fiscal` establishment, I want to record
-  the buyer's CPF or CNPJ and address in the cart, so that the order receives a valid NFC-e.
+  the buyer's CPF and address in the cart, so that the order receives a valid NFC-e.
 - When a buyer asks for their CPF on the note, I want to type it in the cart, so that the note
   carries it without creating a customer record.
 - When I open an order, I want to see its invoice status and what to do about it, so that I know
@@ -1142,8 +1142,8 @@ PRQ-07.
   snapshots.
 - **No refunds:** cancellation does not refund or reverse payments in the MVP because payment
   is not part of PDV.
-- **Invoice cancellation:** cancelling an order that has an NFC-e hands the canceled-order fact
-  to Tax PRQ-07 after this requirement's atomic transaction completes. Tax cancels the document
+- **Invoice cancellation:** cancelling an order that has an invoice in any status hands the
+  canceled-order fact to Tax PRQ-07 after this requirement's atomic transaction completes. Tax cancels the document
   within the legal window; its outcome never changes the cancellation's atomic outcome, and its
   failure never reverts it.
 - **Multi-tenancy:** cancellation is limited to orders in the current establishment.
@@ -1237,8 +1237,8 @@ PRQ-09 and Tax PRQ-05; the buyer identification, handed by PRQ-08 to Tax PRQ-05 
   placed by phone, app or message. A remote order is `Delivery` or `Pickup`.
 - **Operator's choice:** the Operator chooses the sale type; it is not inferred from the sales
   channel.
-- **Buyer identification:** the cart offers an optional CPF or CNPJ field for buyers who ask for
-  it. It is required for a remote order and for an order whose total is equal to or above the
+- **Buyer identification:** the cart offers an optional CPF field for buyers who ask for it; a
+  CNPJ typed there makes the order `No invoice` as a company buyer, as defined in Tax PRQ-05. It is required for a remote order and for an order whose total is equal to or above the
   state limit, as defined in Tax PRQ-05. A remote order also requires the buyer's address.
 - **Validation:** the CPF or CNPJ check digits and the address fields are validated before
   registration; an invalid or missing required value blocks registration with its reason.
@@ -1252,9 +1252,10 @@ PRQ-09 and Tax PRQ-05; the buyer identification, handed by PRQ-08 to Tax PRQ-05 
 #### Experience
 
 - **Cart:** a labeled `Counter sale` / `Remote order` radio group sits beside the cart summary,
-  with `Delivery` / `Pickup` under `Remote order`. A `CPF/CNPJ on invoice` field is always
+  with `Delivery` / `Pickup` under `Remote order`. A `CPF on invoice` field is always
   visible; it is marked required, with the reason, for a remote order or when the total reaches
-  the state limit.
+  the state limit. A valid CNPJ in it shows that the order will have no NFC-e because a company
+  buyer needs an NF-e.
 - **Address:** a remote order asks for the address in a dialog with postal code, street, number,
   optional complement, district, city and state, with errors beside each field; the cart shows
   the saved address as a summary the Operator can edit.
@@ -1299,11 +1300,16 @@ Tax PRQ-08.
 - **Orders list:** each order with an invoice shows its status label: `Pending`,
   `In contingency`, `Authorized`, `Rejected`, `Canceled`, `Cancellation rejected` or
   `No invoice`.
-- **Invoice card:** order details show the NFC-e number, status and XML download and, per state:
-  - `Rejected`: the SEFAZ reason in plain language and, for Managers, `Issue again`;
+- **Invoice card:** order details show the NFC-e number and status, `Print DANFE` to anyone who
+  can view the order and, for Managers only, the XML download; per state:
+  - `Rejected` on a registered order: the SEFAZ reason in plain language and, for Managers,
+    `Issue again` while retries are allowed;
+  - `Rejected` on a canceled order: the SEFAZ reason and that the invoice was discarded with the
+    cancellation, with no action;
   - `Pending` and `In contingency`: that no action is needed;
-  - `No invoice`: the reason, `The state does not allow NFC-e for delivery` or
-    `Address outside the state`, and that the sale must be documented another way;
+  - `No invoice`: the reason, `The state does not allow NFC-e for delivery`,
+    `Address outside the state` or `Company buyer needs an NF-e`, and that the sale must be
+    documented another way;
   - `Authorized` after the cancellation window of a canceled order: the notice
     `Cancellation window closed — the return must be handled with the accountant`;
   - `Cancellation rejected`: the reason and, for Managers while the window is open, `Try again`.
@@ -1656,7 +1662,7 @@ flowchart LR
 1. With invoicing active, the Operator assembles a phone or delivery order.
 2. In the cart, the Operator changes the sale type to `Remote order` and chooses `Delivery` or
    `Pickup`.
-3. The cart marks `CPF/CNPJ on invoice` required and opens the address form.
+3. The cart marks `CPF on invoice` required and opens the address form.
 4. The Operator fills them in, and the system validates:
    - Success: registration is allowed, and the summary shows the masked identification.
    - Failure: errors appear beside each field and registration stays blocked.
@@ -1766,8 +1772,8 @@ contingency, cancellation and the monthly XML files, are in the [Tax PRD](tax.md
 - **Invoicing requirements inside PDV:** the earlier fiscal setup, issuance, cancellation and
   entitlement requirements moved to the Tax module, so PDV keeps only the sale type and the
   invoice views; their discarded alternatives are recorded in the Tax PRD.
-- **Company buyer form with NF-e in the cart:** discarded with NF-e; a company may still give its
-  CNPJ in the identification field.
+- **Company buyer form with NF-e in the cart:** discarded with NF-e; a CNPJ typed in the
+  identification field makes the order `No invoice` under Tax PRQ-05.
 - **Previous rule — DANFE printed only on request:** replaced by automatic printing with
   `Print receipt` on by default, because the law requires the printed receipt unless the buyer declines it.
 - **Offer both the DANFE and the non-fiscal copy:** discarded because the Operator could hand

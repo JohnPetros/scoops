@@ -20,7 +20,7 @@ Billing only sells, enables and meters it through the `Scoops Fiscal` plan.
 | | `Scoops Completo` | `Scoops Fiscal` |
 |---|---|---|
 | **Price** | R$99.90 per month, taxes included | R$199.90 per month, taxes included |
-| **Scope** | All Scoops features | All `Scoops Completo` features plus NFC-e issuance for the establishment's own counter sales |
+| **Scope** | All Scoops features | All `Scoops Completo` features plus NFC-e issuance for the establishment's own sales, counter and remote |
 | **Invoice quota** | Not applicable | 1,000 issued invoices per billing cycle |
 | **Beyond the quota** | Not applicable | R$0.10 per additional issued invoice, charged after the cycle closes |
 
@@ -229,8 +229,8 @@ overage price to PRQ-02, PRQ-03, PRQ-04, PRQ-17, PRQ-19 and PRQ-20
 - **`Scoops Completo` scope:** the plan must release all Scoops modules and
   functionalities except invoice issuance for the establishment's sales.
 - **`Scoops Fiscal` scope:** the plan must release everything in
-  `Scoops Completo` plus NFC-e issuance for the establishment's own counter
-  sales, as defined by Tax.
+  `Scoops Completo` plus NFC-e issuance for the establishment's own sales,
+  counter and remote, as defined by Tax.
 - **Invoice quota:** `Scoops Fiscal` must include 1,000 issued invoices per
   billing cycle, counted and charged as defined in PRQ-20.
 - **Overage price:** each issued invoice beyond the quota must cost R$0.10.
@@ -864,7 +864,11 @@ PRQ-05, PRQ-12 and PRQ-14
   action. Any future operational disposal remains conditional on successful
   subscription cancellation and the applicable retention policy.
 - **Export:** there must be no operational export during the blockade in
-  MVP.
+  MVP, except the Tax pending obligations (Tax PRQ-08): Managers can still
+  download NFC-e XML files and their monthly archives.
+- **Tax XML before disposal:** before a scheduled operational disposal, the
+  Manager must be warned to download the monthly NFC-e XML archives, which then
+  move to the segregated tax archive of PRQ-14.
 
 #### Experience
 
@@ -889,7 +893,8 @@ while preserving only the segregated tax minimum required by legal obligation.
 
 **Actors:** System, authorized Scoops accounting or legal staff
 
-**Consumes:** PRQ-11 — NFS-e and fiscal facts; PRQ-13 — completed operational
+**Consumes:** PRQ-11 — NFS-e and fiscal facts; Tax PRQ-09 — NFC-e XML files;
+PRQ-13 — completed operational
 disposal
 
 **Provides:** Authoritative segregated tax archive
@@ -900,7 +905,8 @@ disposal
   according to the higher legal period that may be applicable.
 - **Content:** NFS-e and its identifiers, holder and CPF/CNPJ, value,
   billing period, dates, billing and transaction identifiers, payment method and
-  cancellation, refund or chargeback records.
+  cancellation, refund or chargeback records; and the establishment's NFC-e XML
+  files and cancellation XML from Tax PRQ-09, with the buyer data they hold.
 - **Exclusions:** products, inventory, orders, team users, passwords, sessions
   and operational audits do not belong in the fiscal archive.
 - **Segregation:** the file must remain separate from the operational bank and not
@@ -908,7 +914,9 @@ disposal
 - **Purpose:** use only for tax, accounting, legal and
   defense of rights; commercial or marketing use is prohibited.
 - **Access:** limit to authorized Scoops accounting or legal operation and
-  register queries.
+  register queries. That staff delivers an establishment's NFC-e XML files on
+  request of the establishment or its accountant, after verifying the request
+  through the support channel.
 - **Disposal:** delete safely at the end of the applicable period, unless new
   legal obligation or documented dispute.
 - **Dependency:** the Identity product does not expose manual deletion, and any
@@ -1249,6 +1257,7 @@ flowchart LR
     Asaas[Asaas]
     MRP[MRP]
     PDV[PDV]
+    Tax[Tax]
     R1[PRQ-01]
     R2[PRQ-02]
     R3[PRQ-03]
@@ -1344,8 +1353,10 @@ flowchart LR
     R13 --> R14
     R13 --> R15
     R13 --> R18
-    PDV --> R1
-    PDV --> R20
+    Tax --> R1
+    Tax --> R14
+    Tax --> R20
+    R5 --> Tax
     R1 --> R19
     R1 --> R20
     R4 --> R19

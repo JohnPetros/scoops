@@ -106,7 +106,8 @@ stock control, status, and optional operational settings that determine its late
 **Actors:** Manager
 
 **Consumes:** the current-plan fact from Billing; the tax profiles and the registration rule from
-Tax PRQ-03 and PRQ-04 for the required registration profile.
+Tax PRQ-03 and PRQ-04 for the required registration profile; the hosting of that field from
+PRQ-11.
 
 **Provides:** Establishment product catalog, category assignments, product stock unit, stock
 control, status, ideal-stock target, negative-stock policy, current single-stock ingredient
@@ -862,7 +863,8 @@ and `Tax data` card in PRQ-01 and PRQ-05.
   the product's Settings tab hosts Tax's `Tax data` card. MRP stores none of their values and
   applies none of their rules.
 - **Independence:** MRP registration and edits never depend on Tax; a Tax failure never rejects or
-  reverts an MRP change.
+  reverts an MRP change. The one exception is product registration on `Scoops Fiscal`, which is
+  refused while Tax cannot validate the required tax profile (Tax PRQ-04).
 - **Plan visibility:** the hosted field and card appear only on `Scoops Fiscal`.
 - **Multi-tenancy:** sellable-item facts belong exclusively to one establishment.
 

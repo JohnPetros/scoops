@@ -33,9 +33,10 @@ belong to this boundary, but those providers do not define its business rules.
 
 Billing sells, enables, and meters invoicing through the `Scoops Fiscal` plan,
 and its own tax documents are the NFS-e Scoops issues to the establishment.
-Payments made by an establishment's customers, cash, change, and sales
-reconciliation belong to PDV, and the establishment's tax documents for its
-sales belong to Tax. Billing must not assume those responsibilities.
+The establishment's tax documents for its sales belong to Tax. Payments made
+by an establishment's customers, cash, change, and sales reconciliation are
+outside Billing and are not currently provided by any module; PDV only records
+each order's payment method. Billing must not assume those responsibilities.
 
 Product requirements are documented in
 [`prds/billing.md`](prds/billing.md).

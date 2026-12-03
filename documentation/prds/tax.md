@@ -13,9 +13,9 @@ Tax is available only to establishments on the Billing `Scoops Fiscal` plan. Its
 Manager, who sets up invoicing and fixes what blocks it, and the Operator, who sells, identifies
 the buyer when needed and sees each order's invoice status in PDV. Issuance is automatic and starts
 right after the order is registered. Every document is an NFC-e (model 65). It identifies the buyer
-by CPF or CNPJ when the buyer asks, and always for remote orders and for sales at or above the
-state limit; that identification is stored only with its note and never becomes a customer
-record. Invoicing turns on only when the whole catalog is classified, and a product that later
+by CPF when the buyer asks, and always for remote orders and for sales at or above the state
+limit; a buyer identified by CNPJ gets no NFC-e, because it cannot be issued to a company. That
+identification is stored only with its note and never becomes a customer record. Invoicing turns on only when the whole catalog is classified, and a product that later
 loses its classification cannot be sold, so no sale waits for a late note.
 
 Tax classifies products and issues documents, but it never calculates taxes; the invoicing
@@ -113,7 +113,7 @@ identified: the price of Saipos's fiscal module.
 Managers set up the issuer and the profiles once, usually with the accountant's instructions at
 hand, and return when a product needs a profile and at the end of each month. Operators work at
 the counter under time pressure; a counter sale needs no extra step unless the buyer asks for
-their CPF, and a remote order needs the buyer's CPF or CNPJ and address.
+their CPF, and a remote order needs the buyer's CPF and address.
 
 ### Pains and needs
 
@@ -130,7 +130,7 @@ their CPF, and a remote order needs the buyer's CPF or CNPJ and address.
   never type the sale twice.
 - When a buyer asks for their CPF on the note, I want to type it in the cart, so that the note
   carries it without creating a customer record.
-- When I take an order by phone or delivery, I want to record the buyer's CPF or CNPJ and address,
+- When I take an order by phone or delivery, I want to record the buyer's CPF and address,
   so that the order receives a valid NFC-e.
 - When my establishment moves to `Scoops Fiscal`, I want to record my accountant's tax treatments
   once and apply them to many products at a time, so that invoicing can start quickly.
@@ -185,7 +185,8 @@ current plan and commercial-access state from Billing PRQ-05 and PRQ-19; pending
 access and the invoicing state from PRQ-08; product completeness counts from PRQ-04.
 
 **Provides:** authorization for fiscal settings, profile assignment, invoice retries,
-cancellation retries and XML downloads, consumed by PRQ-02 to PRQ-09.
+cancellation retries and XML downloads, consumed by PRQ-02, PRQ-03, PRQ-04, PRQ-06, PRQ-07 and
+PRQ-09.
 
 #### Capabilities
 
@@ -281,7 +282,8 @@ profile holding every code an invoice item needs, and reuses it across products.
 PRQ-02; the official NCM, CEST and CFOP tables, the Convênio ICMS 142/2018 annexes and the NFC-e
 validation rules for CSOSN and CFOP, kept by Scoops as reference data.
 
-**Provides:** tax profiles, their completeness and their usage, consumed by PRQ-04 and PRQ-06.
+**Provides:** tax profiles, their completeness and their usage, consumed by PRQ-04 and MRP PRQ-01
+and PRQ-11.
 
 #### Capabilities
 
@@ -390,14 +392,18 @@ consumed by PRQ-01, PRQ-06, PRQ-08, PDV PRQ-02 and PRQ-07, and MRP PRQ-01 and PR
   off.
 - **Required at registration:** on `Scoops Fiscal`, registering a Portion, a Resale or an
   Accompaniment with a price above zero requires a tax profile. The registration validates the
-  chosen profile before the product is saved. If the assignment still fails after the product is
-  saved, the product stays blocked from sale and its product page shows why.
+  chosen profile before the product is saved. If Tax cannot validate it, the registration is
+  refused with `Could not validate the tax profile. Try again.` and the form keeps what was typed.
+  If the assignment still fails after the product is saved, the product stays blocked from sale
+  and its product page shows why.
 - **Becoming invoiceable later:** a product that becomes invoiceable through a category change or
   a first price above zero, without a profile, is blocked from sale until it gets one; the MRP
   change that causes it states this before saving.
-- **Bulk assignment:** a Manager can assign one profile to many selected products at once. The
-  assignment completes every selected product whose profile is complete, reports how many were
-  changed and skipped, and either applies to every eligible product or to none.
+- **Bulk assignment:** a Manager can assign one profile to many selected products at once. Only
+  complete profiles can be chosen. The chosen profile is assigned to every selected invoiceable
+  product, replacing any profile it had; selected products that already have that profile are
+  skipped. The result reports how many products changed and how many were skipped, and the
+  assignment applies to every selected product or to none.
 - **Assign from the sale:** a Manager can assign a profile to a blocked product directly from its
   PDV card, with the same dialog as the bulk assignment for one product.
 - **Item codes:** Tax generates a code for every sellable item when MRP reports it: each Portion
@@ -452,7 +458,7 @@ consumed by PRQ-01, PRQ-06, PRQ-08, PDV PRQ-02 and PRQ-07, and MRP PRQ-01 and PR
 **Outcome:** Every order registered while invoicing is active carries the buyer identification
 the law requires, and either receives an NFC-e or is marked `No invoice` with the legal reason.
 
-**Actors:** Operator, System
+**Actors:** Operator, Manager, System
 
 **Consumes:** the sale type, buyer identification, total and registered-order fact from PDV
 PRQ-08 and PRQ-17; the issuer's state from PRQ-02; the invoicing state from PRQ-08; per-state
@@ -468,8 +474,13 @@ note, consumed by PRQ-06 and PDV PRQ-18.
 - **Sale type:** while invoicing is active, every order is a `Counter sale`, the default, or a
   `Remote order`, placed by phone, app or message. A remote order is either `Delivery` or
   `Pickup` at the counter.
-- **Optional identification:** any order may carry the buyer's CPF or CNPJ, typed when the buyer
-  asks for it. The number is validated by its check digits before registration.
+- **Optional identification:** any order may carry the buyer's CPF, typed when the buyer asks for
+  it. The number is validated by its check digits before registration.
+- **Company buyer:** a buyer who asks for the note with a CNPJ gets no NFC-e, because the provider
+  states that an NFC-e can no longer be issued to a CNPJ (November 2025). The Operator types the
+  CNPJ in the same field; it is validated by its check digits, satisfies the identification the
+  remote-order and state-limit rules require, and makes the order `No invoice` with the reason
+  `Company buyer needs an NF-e`.
 - **Remote order:** a remote order requires the buyer's CPF or CNPJ and the buyer's address, as
   non-face-to-face sales require under Ajuste SINIEF 9/2026. The address has postal code, street,
   number, optional complement, district, city and state, and is validated before registration.
@@ -486,7 +497,8 @@ note, consumed by PRQ-06 and PDV PRQ-18.
   - it is a remote `Delivery` order in a state that does not accept NFC-e for home delivery,
     with the reason `The state does not allow NFC-e for delivery`;
   - the buyer's address is outside the issuer's state, with the reason
-    `Address outside the state`, because the NFC-e covers in-state sales only.
+    `Address outside the state`, because the NFC-e covers in-state sales only;
+  - the buyer is identified by CNPJ, with the reason `Company buyer needs an NF-e`.
 - **Identification stays required:** a remote order still requires the CPF or CNPJ and the
   address when it ends `No invoice`. With no note to hold them, they only decide eligibility and
   are not stored.
@@ -535,8 +547,8 @@ PRQ-10, PRQ-15, PRQ-16 and PRQ-18; issued-document facts consumed by Billing PRQ
   product.
 - **No late invoices:** an order registered while invoicing was inactive has no invoice and is
   never invoiced later.
-- **Document type:** every document is an NFC-e (model 65). It carries the buyer's CPF or CNPJ
-  when the order has one, and the buyer's address and the non-face-to-face presence indicator for
+- **Document type:** every document is an NFC-e (model 65). It carries the buyer's CPF when the
+  order has one, and the buyer's address and the non-face-to-face presence indicator for
   remote orders.
 - **Content:** items, quantities, prices, discounts and totals come from the order snapshot, and
   the document total equals the order total. Accompaniments sold at a zero price are left off the
@@ -559,13 +571,17 @@ PRQ-10, PRQ-15, PRQ-16 and PRQ-18; issued-document facts consumed by Billing PRQ
   following month, except in states where voiding no longer exists (AC, BA and SP from
   1 November 2026, under Ajuste SINIEF 38/2026, kept as reference data).
 - **DANFE printing:** the DANFE NFC-e prints automatically on the PDV device once the document is
-  `Authorized` or `In contingency`. The `Print receipt` option is on by default, and the Operator turns it
-  off when the buyer declines the printed receipt, except for a contingency document, which is
-  always printed because it counts as issued only when printed.
+  `Authorized` or `In contingency`. The `Print receipt` option is on by
+  default, and the Operator turns it off when the buyer declines the printed receipt, except for a
+  contingency document, which is always printed because it counts as issued only when printed.
 - **Document access:** an authorized document keeps its number, series, access key and
-  authorization time. Users who can view the order can download its XML and print its DANFE again.
-- **Billing facts:** each NFC-e is reported to Billing PRQ-20 once, when it is authorized or
-  issued in contingency. A rejected or `No invoice` order is never reported.
+  authorization time. Users who can view the order can print its DANFE again. Only Managers can
+  download its XML, which holds the buyer's identification and address, and the server enforces
+  it.
+- **Billing facts:** each order's NFC-e is reported to Billing PRQ-20 once, when it is first
+  authorized or issued in contingency. A contingency document later rejected keeps that report,
+  and issuing the same order again is not reported again. An order whose only document was
+  rejected outside contingency, or that is `No invoice`, is never reported.
 
 #### Experience
 
@@ -644,8 +660,8 @@ still be honored after a block or downgrade.
 **Consumes:** current-plan and commercial-access facts from Billing PRQ-05 and PRQ-19; issuer-setup
 completeness from PRQ-02; product completeness from PRQ-04.
 
-**Provides:** the invoicing state consumed by PRQ-01, PRQ-04, PRQ-05, PRQ-06, PDV PRQ-02, PRQ-08,
-PRQ-17 and PRQ-18; pending-obligation access consumed by PRQ-01, PRQ-07, PRQ-09 and PDV PRQ-10
+**Provides:** the invoicing state consumed by PRQ-01, PRQ-04, PRQ-05, PRQ-06, PDV PRQ-02, PRQ-07,
+PRQ-08, PRQ-17 and PRQ-18; pending-obligation access consumed by PRQ-01, PRQ-07, PRQ-09 and PDV PRQ-10
 and PRQ-15.
 
 #### Capabilities
@@ -663,8 +679,10 @@ and PRQ-15.
   are not documented by Scoops and are never invoiced later.
 - **Other plans:** on `Scoops Completo` and during the trial, PDV and MRP show no fiscal controls.
 - **Block or downgrade:** when the subscription is blocked or leaves `Scoops Fiscal`, no new
-  invoice is issued or retried. Documents already issued in contingency are still transmitted,
-  and numbers already left unused are still voided.
+  invoice is started and no `Rejected` invoice can be issued again. An order registered while
+  invoicing was active still completes its issuance: a `Pending` invoice is still authorized and
+  reported to Billing, documents already issued in contingency are still transmitted, and numbers
+  already left unused are still voided.
 - **Pending obligations:** after a block or downgrade, Managers can still open orders that have
   documents, print their DANFE, download their XML, cancel them in PDV so that PRQ-07 cancels
   their documents within the window, and download the monthly XML archives. While blocked, this
@@ -694,7 +712,8 @@ needs for a month, and the files stay available for as long as the law requires.
 and the list of orders canceled after the window from PRQ-07; pending-obligation access from
 PRQ-08.
 
-**Provides:** the monthly XML archive, used outside Scoops by the accountant.
+**Provides:** the monthly XML archive, used outside Scoops by the accountant; the XML files
+retained after operational disposal, consumed by Billing PRQ-14.
 
 #### Capabilities
 
@@ -709,8 +728,12 @@ PRQ-08.
   not in the archive.
 - **Format:** one ZIP file per month.
 - **Retention:** Scoops keeps every XML for at least five years from the first day of the year
-  after its issue, even after a downgrade, a block or Billing's operational disposal, and the
-  Manager can download the archives throughout that period. Source-based inference: the issuer
+  after its issue, even after a downgrade, a block or Billing's operational disposal. The Manager
+  downloads the archives in `Fiscal` until the disposal; while the account is blocked this is an
+  explicit exception to Billing's no-export rule (Billing PRQ-13). Before the disposal, Billing
+  warns the Manager to download the archives. At the disposal, the XML files move to Billing's
+  segregated tax archive (Billing PRQ-14), where authorized Scoops staff deliver them on request of
+  the establishment or its accountant and delete them at the end of the period. Source-based inference: the issuer
   must keep the XML for the period set by tax law (Ajuste SINIEF 19/2016 and LC 123/2006,
   art. 26), which follows the five-year assessment and collection periods of the CTN.
 
@@ -770,7 +793,7 @@ flowchart LR
     R02 --> R07
     R02 --> R08
     R03 --> R04
-    R03 --> R06
+    R03 --> MRP
     R04 --> R01
     R04 --> R06
     R04 --> R08
@@ -782,6 +805,7 @@ flowchart LR
     R06 --> R09
     R06 --> PDV
     R06 --> Billing
+    R09 --> Billing
     R07 --> R09
     R07 --> PDV
     R08 --> R01
@@ -860,8 +884,9 @@ the `Scoops Fiscal` quota.
 
 1. With invoicing active, the Operator assembles the cart in PDV; the sale type stays
    `Counter sale`.
-2. If the buyer asks, the Operator types their CPF or CNPJ; an invalid number blocks registration
-   until it is fixed or removed.
+2. If the buyer asks, the Operator types their CPF; an invalid number blocks registration until it
+   is fixed or removed. A CNPJ makes the order `No invoice` as a company buyer, and the cart says so
+   before registration.
 3. The Operator registers the order, and PDV confirms registration at once.
 4. The system issues the NFC-e, the status changes from `Pending` to `Authorized` on screen, and
    the DANFE prints automatically.
@@ -1110,9 +1135,9 @@ the `Scoops Fiscal` quota.
   third-party copy. The establishment's accountant or the provider must confirm the final codes,
   limits and windows.
 - **NFC-e to a CNPJ:** the provider's FAQ said in November 2025 that an NFC-e can no longer be
-  issued to a CNPJ buyer, while Ajuste SINIEF 19/2016 requires CPF or CNPJ on request. If the
-  restriction holds, the CNPJ option must issue no NFC-e or require an NF-e. To be confirmed with
-  the provider.
+  issued to a CNPJ buyer, while Ajuste SINIEF 19/2016 requires CPF or CNPJ on request. This PRD
+  follows the provider: a CNPJ buyer gets `No invoice` under PRQ-05. If the provider confirms that
+  a CNPJ is accepted, the `Company buyer` rule is revisited.
 - **Reform date:** the IBS/CBS mandatory date for Simples Nacional and MEI is unconfirmed between
   1 January 2027 and 1 March 2027.
 - **PIS and COFINS after 2027:** whether the NFC-e layout keeps the PIS and COFINS situation
