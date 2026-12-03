@@ -1239,8 +1239,9 @@ PRQ-09 and Tax PRQ-05; the buyer identification, handed by PRQ-08 to Tax PRQ-05 
   channel.
 - **Buyer identification:** the cart offers an optional CPF or CNPJ field for buyers who ask for
   it; a CPF goes on the NFC-e, and a CNPJ makes the order `No invoice` as a company buyer, as
-  defined in Tax PRQ-05. It is required for a remote order and for an order whose total is equal to or above the
-  state limit, as defined in Tax PRQ-05. A remote order also requires the buyer's address.
+  defined in Tax PRQ-05. It is required for a remote order and for an order whose total is equal
+  to or above the state limit, as defined in Tax PRQ-05. A remote order also requires the buyer's
+  address.
 - **Validation:** the CPF or CNPJ check digits and the address fields are validated before
   registration; an invalid or missing required value blocks registration with its reason.
 - **Not part of the order:** the CPF or CNPJ and the address are handed to Tax with the
