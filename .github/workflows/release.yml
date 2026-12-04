@@ -1,4 +1,4 @@
-name: Create release
+name: Release
 
 # Runs when a release PR (release/vX.Y.Z -> production) is merged. It tags the
 # merged commit, publishes the GitHub Release from the PR body, and deploys
@@ -173,7 +173,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          marker='<!-- scoops-create-release -->'
+          marker='<!-- scoops-release -->'
           cat > release-comment.md <<EOF
           $marker
           ## Release $VERSION created

@@ -88,7 +88,7 @@ process.
 A release PR is a `release/vX.Y.Z` branch cut at the exact SHA of `main`, titled
 `Release vX.Y.Z` and opened against `production` with the `open-release-pr`
 prompt. When it merges,
-[`create-release.yml`](../.github/workflows/create-release.yml) checks that the
+[`release.yml`](../.github/workflows/release.yml) checks that the
 merged tree equals the release branch tree, creates the annotated tag `vX.Y.Z`
 on the merge commit, publishes the GitHub Release from the PR body, comments the
 links on the PR, and deploys the server and then the web app to production. The

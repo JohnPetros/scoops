@@ -19,7 +19,7 @@ create a Spec.
   PRs.
 - `release/vX.Y.Z` is a snapshot of `origin/main`, created at the exact SHA
   and never given extra commits.
-- After a release PR merges, `.github/workflows/create-release.yml` checks that
+- After a release PR merges, `.github/workflows/release.yml` checks that
   the merged tree equals the release branch tree, creates the annotated tag
   `vX.Y.Z` on the merge commit, publishes the GitHub Release from the PR body,
   comments the links on the PR and deploys Server, then Web, to production.
@@ -119,7 +119,7 @@ gh pr create \
 ```
 
 If the branch already exists, stop unless it points to the `head SHA`. The title
-must be exactly `Release vX.Y.Z`; `create-release.yml` reads the version from it
+must be exactly `Release vX.Y.Z`; `release.yml` reads the version from it
 and rejects any other form.
 
 ## Body
@@ -196,5 +196,5 @@ the `resolve` keyword for issues.
 After creating the PR, return its URL and number, the version, the base and head
 SHAs, the included PRs, the affected PRDs, the PRs without PRD and the checks
 still pending. Do not call the release published until the PR is merged and
-`create-release.yml` has created the tag and the GitHub Release and finished the
+`release.yml` has created the tag and the GitHub Release and finished the
 production deploys.

@@ -37,7 +37,7 @@ Rules:
 - start every working branch from the latest `origin/main`;
 - open every regular pull request against `main`, never against a personal or
   intermediate branch;
-- do not create production tags or GitHub Releases by hand: `create-release.yml`
+- do not create production tags or GitHub Releases by hand: `release.yml`
   creates them after a release PR merges.
 
 ---
@@ -205,7 +205,7 @@ shows the draft for approval before creating the branch and the PR.
 
 ### Merge and production deployment
 
-Merging the release PR runs `create-release.yml`, which:
+Merging the release PR runs `release.yml`, which:
 
 1. checks the title and the branch, and that the merged `production` tree equals
    the release branch tree;
@@ -215,7 +215,7 @@ Merging the release PR runs `create-release.yml`, which:
    App, both against the `production` GitHub environment with `prod-<sha>`
    images.
 
-The deploys are called from `create-release.yml` rather than triggered by the
+The deploys are called from `release.yml` rather than triggered by the
 published release, because events created with the workflow's `GITHUB_TOKEN`
 never start other workflows. Release runs share the `scoops-production-release`
 concurrency group, and each app's production deploy has its own group, so two
@@ -224,7 +224,7 @@ releases never deploy at the same time.
 ### Correcting an open release PR
 
 The version lives in both the PR title and the branch name, and
-`create-release.yml` requires them to match. Only the first two problems below
+`release.yml` requires them to match. Only the first two problems below
 can be fixed on the open release PR.
 
 | Problem                                       | Action                                                                                                                                                                   |

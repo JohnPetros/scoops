@@ -800,7 +800,7 @@ matching pushes to `main`. Separate
 [`server-app-cd.yml`](../.github/workflows/server-app-cd.yml) and
 [`web-app-cd.yml`](../.github/workflows/web-app-cd.yml) workflows
 deploy matching pushes to `main` to Coolify staging. Merging a release PR into
-`production` runs [`create-release.yml`](../.github/workflows/create-release.yml),
+`production` runs [`release.yml`](../.github/workflows/release.yml),
 which tags the version, publishes the GitHub Release and deploys production. See
 [`infrastructure.md`](./infrastructure.md) for environment topology. New GitHub
 automation must use Scoops-specific workflow names, secrets and environment

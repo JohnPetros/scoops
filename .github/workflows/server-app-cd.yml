@@ -1,6 +1,6 @@
 name: Server Coolify CD
 
-# Pushes to main deploy staging. Production is deployed by the create-release
+# Pushes to main deploy staging. Production is deployed by the release
 # workflow, which calls this one after a release PR merges into production.
 on:
   push:
