@@ -36,7 +36,7 @@ call takes an `agent_name`.
 | --- | --- | --- |
 | 🎨 Design System | The visual reference of the tokens in `design.md` and approved visual proposals | `Design System / <Name>` |
 | 🧩 Shared | The components that more than one module uses (layout, navigation, forms, filters, pagination) | A component name, such as `Sidebar` and `Button Primary` |
-| 🔐 Identity, 💳 Billing, 🧾 PDV, 🍦 MRP, 📈 Analytics, 🔔 Communication | The screens of that module, their states, dialogs and mobile versions, and the components only that module uses | `<Module> / <Page> / <Component> / <State or variant> / <Desktop\|Mobile>` for screens, a component name for components |
+| 🔐 Identity, 💳 Billing, 🧾 PDV, 🍦 MRP, 🧮 Tax, 📈 Analytics, 🔔 Communication | The screens of that module, their states, dialogs and mobile versions, and the components only that module uses | `<Module> / <Page> / <Component> / <State or variant> / <Desktop\|Mobile>` for screens, a component name for components |
 | 📊 Presentation | Presentation slides about the product | `Presentation / <Deck> / Slide <n>` |
 
 A module page has no tab for the viewport: the Desktop and Mobile versions of a screen sit

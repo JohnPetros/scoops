@@ -31,9 +31,12 @@ Billing maintains the subscription lifecycle and determines the establishment's
 commercial access level. Payment-provider and tax-document-provider integrations
 belong to this boundary, but those providers do not define its business rules.
 
-Payments made by an establishment's customers, cash, change, sales
-reconciliation, and order tax documents belong to PDV or another operational
-module. Billing must not assume those responsibilities.
+Billing sells, enables, and meters invoicing through the `Scoops Fiscal` plan,
+and its own tax documents are the NFS-e Scoops issues to the establishment.
+The establishment's tax documents for its sales belong to Tax. Payments made
+by an establishment's customers, cash, change, and sales reconciliation are
+outside Billing and are not currently provided by any module; PDV only records
+each order's payment method. Billing must not assume those responsibilities.
 
 Product requirements are documented in
 [`prds/billing.md`](prds/billing.md).
@@ -55,6 +58,21 @@ It consumes product and availability boundaries exposed by MRP without taking
 ownership of MRP's catalog, recipe, production, or stock rules.
 
 Product requirements are documented in [`prds/pdv.md`](prds/pdv.md).
+
+## Tax
+
+Tax owns the establishment's own tax documents for its sales: the issuer setup,
+tax profiles, product tax data and item codes, NFC-e issuance, cancellation,
+invoicing entitlement, and the monthly XML files for the accountant. Its
+interface label is `Fiscal`.
+
+It consumes registered and canceled orders from PDV, sellable items from MRP,
+and plan and access state from Billing, and reports issued documents to Billing
+for metering. PDV and MRP show Tax facts and host Tax parts of their pages
+without owning fiscal rules. The invoicing provider sits behind a Tax-owned
+boundary. Scoops' own NFS-e to the establishment stays in Billing.
+
+Product requirements are documented in [`prds/tax.md`](prds/tax.md).
 
 ## Analytics
 

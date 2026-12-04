@@ -12,7 +12,7 @@ Billing covers only what an establishment pays to use Scoops: the monthly plan
 fee, the prorated difference of a plan upgrade and the invoice overage of
 `Scoops Fiscal`. Payments made by an establishment's customers, POS payment
 methods, cash operations, sales reconciliation and the issuance of tax documents
-for customer orders remain outside this module; PDV owns that issuance, and
+for customer orders remain outside this module; the Tax module owns that issuance, and
 Billing only sells, enables and meters it through the `Scoops Fiscal` plan.
 
 ### Confirmed commercial offer
@@ -20,7 +20,7 @@ Billing only sells, enables and meters it through the `Scoops Fiscal` plan.
 | | `Scoops Completo` | `Scoops Fiscal` |
 |---|---|---|
 | **Price** | R$99.90 per month, taxes included | R$199.90 per month, taxes included |
-| **Scope** | All Scoops features | All `Scoops Completo` features plus NFC-e and NF-e issuance for the establishment's own sales |
+| **Scope** | All Scoops features | All `Scoops Completo` features plus NFC-e issuance for the establishment's own sales, counter and remote |
 | **Invoice quota** | Not applicable | 1,000 issued invoices per billing cycle |
 | **Beyond the quota** | Not applicable | R$0.10 per additional issued invoice, charged after the cycle closes |
 
@@ -31,7 +31,7 @@ Billing only sells, enables and meters it through the `Scoops Fiscal` plan.
   usage-based charge.
 - **Trial:** 14 days free with all `Scoops Completo` features, without advance
   payment; invoicing requires a paid `Scoops Fiscal` subscription.
-- **Availability:** `Scoops Fiscal` is offered only after PDV invoicing is
+- **Availability:** `Scoops Fiscal` is offered only after Tax invoicing is
   available.
 - **Payment methods:** credit card and Pix Automatic.
 - **Provider:** Asaas.
@@ -212,7 +212,7 @@ sales.
 
 **Actors:** Manager
 
-**Consumes:** Identity — Manager profile and functional permissions; PDV —
+**Consumes:** Identity — Manager profile and functional permissions; Tax —
 availability of invoice issuance for the establishment's sales
 
 **Provides:** Authoritative commercial offer, plan prices, invoice quota and
@@ -229,8 +229,8 @@ overage price to PRQ-02, PRQ-03, PRQ-04, PRQ-17, PRQ-19 and PRQ-20
 - **`Scoops Completo` scope:** the plan must release all Scoops modules and
   functionalities except invoice issuance for the establishment's sales.
 - **`Scoops Fiscal` scope:** the plan must release everything in
-  `Scoops Completo` plus NFC-e and NF-e issuance for the establishment's own
-  sales, as defined by PDV.
+  `Scoops Completo` plus NFC-e issuance for the establishment's own sales,
+  counter and remote, as defined by Tax.
 - **Invoice quota:** `Scoops Fiscal` must include 1,000 issued invoices per
   billing cycle, counted and charged as defined in PRQ-20.
 - **Overage price:** each issued invoice beyond the quota must cost R$0.10.
@@ -241,7 +241,7 @@ overage price to PRQ-02, PRQ-03, PRQ-04, PRQ-17, PRQ-19 and PRQ-20
   cancellation, user or payment method; the `Scoops Fiscal` invoice overage is
   the only usage-based charge.
 - **Availability:** `Scoops Fiscal` must not be offered, sold or upgraded to
-  until PDV invoice issuance is available; until then the offer contains only
+  until Tax invoice issuance is available; until then the offer contains only
   `Scoops Completo`.
 - **Adjustment:** a new price must be communicated at least 30 days after
   in advance and only applied to a renewal after that period.
@@ -431,7 +431,7 @@ and chargeback state; PRQ-13 — retention and disposal state; PRQ-19 — curren
 plan
 
 **Provides:** Authoritative commercial-access state and current-plan
-entitlement to Identity and the MRP and PDV operational modules, and to PRQ-17
+entitlement to Identity, the MRP, PDV and Tax operational modules, and to PRQ-17
 and PRQ-19
 
 #### Capabilities
@@ -465,7 +465,7 @@ and PRQ-19
   from sessions already open. It must not remove an active Manager's read-only Dashboard access.
 - **Reactivation:** payment confirmed during the 90 days must restore
   automatically full access without changing data.
-- **Invoicing entitlement:** PDV invoice issuance must be available only while
+- **Invoicing entitlement:** Tax invoice issuance must be available only while
   the current plan is `Scoops Fiscal` and operational access is full.
 - **Pending tax obligations:** when a `Scoops Fiscal` subscription becomes
   blocked or leaves `Scoops Fiscal`, new invoices must stop, but invoices already
@@ -864,7 +864,11 @@ PRQ-05, PRQ-12 and PRQ-14
   action. Any future operational disposal remains conditional on successful
   subscription cancellation and the applicable retention policy.
 - **Export:** there must be no operational export during the blockade in
-  MVP.
+  MVP, except the Tax pending obligations (Tax PRQ-08): Managers can still
+  download NFC-e XML files and their monthly archives.
+- **Tax XML before disposal:** before a scheduled operational disposal, the
+  Manager must be warned to download the monthly NFC-e XML archives, which then
+  move to the segregated tax archive of PRQ-14.
 
 #### Experience
 
@@ -889,7 +893,8 @@ while preserving only the segregated tax minimum required by legal obligation.
 
 **Actors:** System, authorized Scoops accounting or legal staff
 
-**Consumes:** PRQ-11 — NFS-e and fiscal facts; PRQ-13 — completed operational
+**Consumes:** PRQ-11 — NFS-e and fiscal facts; Tax PRQ-09 — NFC-e XML files;
+PRQ-13 — completed operational
 disposal
 
 **Provides:** Authoritative segregated tax archive
@@ -900,7 +905,8 @@ disposal
   according to the higher legal period that may be applicable.
 - **Content:** NFS-e and its identifiers, holder and CPF/CNPJ, value,
   billing period, dates, billing and transaction identifiers, payment method and
-  cancellation, refund or chargeback records.
+  cancellation, refund or chargeback records; and the establishment's NFC-e XML
+  files and cancellation XML from Tax PRQ-09, with the buyer data they hold.
 - **Exclusions:** products, inventory, orders, team users, passwords, sessions
   and operational audits do not belong in the fiscal archive.
 - **Segregation:** the file must remain separate from the operational bank and not
@@ -908,7 +914,9 @@ disposal
 - **Purpose:** use only for tax, accounting, legal and
   defense of rights; commercial or marketing use is prohibited.
 - **Access:** limit to authorized Scoops accounting or legal operation and
-  register queries.
+  register queries. That staff delivers an establishment's NFC-e XML files on
+  request of the establishment or its accountant, after verifying the request
+  through the support channel.
 - **Disposal:** delete safely at the end of the applicable period, unless new
   legal obligation or documented dispute.
 - **Dependency:** the Identity product does not expose manual deletion, and any
@@ -1187,7 +1195,7 @@ sustainable and predictable at any sales volume.
 
 **Actors:** Manager, System, Asaas
 
-**Consumes:** PDV — authoritative facts of NFC-e and NF-e issued for the
+**Consumes:** Tax — authoritative facts of NFC-e issued for the
 establishment's sales; PRQ-01 — invoice quota and overage price; PRQ-19 —
 current plan and prorated upgrade quota
 
@@ -1197,11 +1205,10 @@ PRQ-17 and PRQ-18
 
 #### Capabilities
 
-- **Counting:** every NFC-e or NF-e issued for the establishment's sales must
+- **Counting:** every NFC-e issued for the establishment's sales must
   count once toward the cycle in which it was issued, including invoices later
   cancelled.
-- **Reverted orders:** a return document issued for a reverted order must count
-  as a new invoice; the usage count must never decrease within a cycle.
+- **No decrease:** the usage count must never decrease within a cycle.
 - **Cycle:** the quota must follow the subscription's billing cycle; unused
   invoices must not carry over to the next cycle.
 - **Overage charge:** after a cycle closes, invoices beyond the quota must be
@@ -1216,9 +1223,9 @@ PRQ-17 and PRQ-18
   of the last `Scoops Fiscal` cycle.
 - **Idempotence:** repeated invoice facts must not be counted twice, and a cycle
   must not generate more than one overage charge.
-- **Dependency:** PDV defines how cancelling an order undoes its invoice, by
-  cancelling it within the legal window or by issuing a return document after
-  it, and MRP provides the product tax data that issuance requires.
+- **Dependency:** Tax defines which orders receive an NFC-e, reports each one
+  once when it is authorized or issued in contingency, and never reports orders
+  marked `No invoice`; cancelling an NFC-e does not withdraw its report.
 
 #### Experience
 
@@ -1250,6 +1257,7 @@ flowchart LR
     Asaas[Asaas]
     MRP[MRP]
     PDV[PDV]
+    Tax[Tax]
     R1[PRQ-01]
     R2[PRQ-02]
     R3[PRQ-03]
@@ -1345,8 +1353,10 @@ flowchart LR
     R13 --> R14
     R13 --> R15
     R13 --> R18
-    PDV --> R1
-    PDV --> R20
+    Tax --> R1
+    Tax --> R14
+    Tax --> R20
+    R5 --> Tax
     R1 --> R19
     R1 --> R20
     R4 --> R19
@@ -1386,7 +1396,7 @@ flowchart LR
 
 1. The Manager selects `Subscribe Now`.
 2. The system presents the offered plans and their conditions: `Scoops Completo`
-   at R$99.90/month and, once PDV invoicing is available, `Scoops Fiscal` at
+   at R$99.90/month and, once Tax invoicing is available, `Scoops Fiscal` at
    R$199.90/month with 1,000 invoices per cycle.
 3. The Manager selects a plan, provides billing data and accepts current
    documents.
@@ -1550,7 +1560,7 @@ flowchart LR
 
 ### Journey P — Exceed the invoice quota
 
-1. A `Scoops Fiscal` establishment issues invoices through PDV during a cycle.
+1. A `Scoops Fiscal` establishment issues invoices through Tax during a cycle.
 2. The Subscription screen shows invoices issued, the quota and the estimated
    overage.
 3. At 80% and 100% of the quota, all active Managers receive a notice in the
@@ -1567,7 +1577,7 @@ flowchart LR
 
 - Payments made by ice cream shop customers at the POS.
 - Cash, change, bleeding, supply and sales reconciliation.
-- Issuing tax documents for the ice cream shop's orders or sales, which PDV
+- Issuing tax documents for the ice cream shop's orders or sales, which Tax
   owns; Billing only sells, enables and meters it through `Scoops Fiscal`.
 - Permanent free plan.
 - More than two paid plans, or plans with custom quotas.
@@ -1612,11 +1622,10 @@ flowchart LR
   be able to document every sale.
 - **Overage added to the next monthly charge:** replaced by a separate overage
   charge so the plan price stays fixed.
-- **Free NF-e outside the quota:** discarded; every issued NFC-e and NF-e
-  counts toward the same quota.
+- **Free NF-e outside the quota:** discarded; every issued NFC-e counts
+  toward the same quota, and Tax issues no NF-e.
 - **Excluding cancelled invoices from the quota:** discarded; cancelled
-  invoices and return documents count, and usage never decreases within a
-  cycle.
+  invoices count, and usage never decreases within a cycle.
 - **Calendar-month quota:** replaced by the subscription's billing cycle.
 - **Full quota on a mid-cycle upgrade:** replaced by a quota prorated by the
   same fraction as the upgrade charge.
@@ -1626,7 +1635,7 @@ flowchart LR
   the end of the paid period without refund.
 - **Invoicing during the trial:** discarded because invoices are real tax
   documents and require the establishment's certificate.
-- **Selling or announcing `Scoops Fiscal` before PDV invoicing exists:**
+- **Selling or announcing `Scoops Fiscal` before Tax invoicing exists:**
   discarded; the plan is offered only once invoicing is available.
 - **Charging invoices issued before a first-payment refund:** discarded; the
   refund stays in full.
