@@ -30,6 +30,8 @@ Sources: Global CSS of the app, reference **Purple Stream** and screens drawn on
 |---|---|---|
 | `$primary` | `#6D28F5` | Tag, primary button, active tab, selected item |
 | `$primary-soft` | `#EDE9FE` | Active tab background, highlight badge, calculation preview |
+| `$ring` | `$primary` | Focus border of inputs and the focus-visible outline of controls |
+| `$ring-soft` | `$primary` at 20% | 2px focus halo outside the `$ring` border of a focused input |
 
 **Surfaces and text**
 | Token | Hex | Usage |
@@ -64,6 +66,7 @@ Sources: Global CSS of the app, reference **Purple Stream** and screens drawn on
 | `$danger-vivid` | `#DC2626` | Full destructive button |
 | `$danger-soft` | `#FEE2E2` | Destructive dialog icon |
 | `$danger-bg` | `#FEF2F2` | Red line background in recipe table (insufficient stock) |
+| `$danger-border` | `#FCA5A5` | Border of destructive outline buttons and danger cards |
 
 **Semantics — info**
 | Token | Hex | Usage |
@@ -253,7 +256,7 @@ Three variations:
 - **Use:** "Remove product" button in the Danger Zone, final button in deletion confirmation dialogs.
 
 **Outline (secondary):**
-- `$bg-card`, 1px border `#FCA5A5`, `$danger` text 13/700, `trash-2` icon 14px.
+- `$bg-card`, 1px border `$danger-border`, `$danger` text 13/700, `trash-2` icon 14px.
 - **Usage:** "Remove ingredient" in the left footer of the editing modal, "Remove" in the tables.
 
 ### Tabs in pill
@@ -367,7 +370,7 @@ Small buttons, padding 6×10, gap 4, radius 6, border 1px.
 - **Input:** border + `arrow-down` icon + green text (`#10B981`).
 - **Low:** border + `arrow-up` icon + orange text (`#F59E0B`).
 - **Edit:** border `$border`, icon `pencil` + text `$text-secondary`.
-- **Remove:** border `#FCA5A5`, icon `trash-2` + text `$danger`.
+- **Remove:** border `$danger-border`, icon `trash-2` + text `$danger`.
 - **Plus:** `ellipsis` icon alone, same outline pattern.
 
 All text 12/600.
@@ -436,7 +439,7 @@ Appears in the Add/Edit Ingredient, Add Size, Register Production modes.
 
 ### Danger Zone
 
-- Card with `$bg-danger-bg` (`#FEF2F2`) + 1px border `#FCA5A5` + radius 16 + padding 24.
+- Card with `$bg-danger-bg` (`#FEF2F2`) + 1px border `$danger-border` + radius 16 + padding 24.
 - Title 18/700 `$danger` + subtitle 13/400 `$danger`.
 - Full destructive button on the right.
 
