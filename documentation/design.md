@@ -41,7 +41,7 @@ Sources: Global CSS of the app, reference **Purple Stream** and screens drawn on
 | `$border-soft` | `#F3F4F6` | Row separators in table |
 | `$text-primary` | `#111827` | Main text |
 | `$text-secondary` | `#6B7280` | Labels, subtitles, supporting text |
-| `$text-tertiary` | `#9CA3AF` | Placeholders, hints, decorative separators |
+| `$text-tertiary` | `#9CA3AF` | Search placeholders, hints, decorative separators |
 
 **Semantics — success**
 | Token | Hex | Usage |
@@ -303,6 +303,9 @@ Chip pattern, slightly larger. Mapping:
 - Horizontal frame, `$bg-card`, 1px border `$border`, radius 10.
 - 12×14 internal padding.
 - Text 14/700 `$text-primary`.
+- A placeholder that tells the user what to enter uses `$text-secondary` at weight 600, not
+  `$text-tertiary`, because `$text-tertiary` on `$bg-card` stays below the WCAG 4.5:1 text
+  contrast. On a `$warning-soft` field the placeholder uses `$warning`.
 - Focus uses one continuous 2px `$ring` treatment at 20% opacity plus `$ring` border, owned by
   the input primitive or composite wrapper. Never stack a global outline over the component
   border/ring or introduce page-level focus-color overrides.
