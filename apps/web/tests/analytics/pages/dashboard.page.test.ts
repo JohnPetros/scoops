@@ -1,6 +1,7 @@
 import { ROUTES } from '../../../src/constants/routes'
 import { expect, test } from '../../playwright'
 import { mockAnalytics } from '../../fixtures/analytics-module-fixture'
+import { establishmentSettingsJson } from '../../fixtures/identity-data-fixtures'
 
 test.describe('DashboardPage', () => {
   test('renders the Manager dashboard and changes the period', async ({
@@ -57,6 +58,38 @@ test.describe('DashboardPage', () => {
     )
   })
 
+  test('sends a blocked Manager to the blocked Dashboard page', async ({
+    page,
+    identityFixture,
+    billingFixture,
+  }) => {
+    await identityFixture.mockManagerSession()
+    await identityFixture.mockManagerAccount()
+    await mockAnalytics(page)
+    await page.route(/\/establishments\/current(\?.*)?$/, async (route) => {
+      if (!['fetch', 'xhr'].includes(route.request().resourceType())) {
+        await route.fallback()
+        return
+      }
+
+      await route.fulfill({
+        contentType: 'application/json',
+        status: 200,
+        body: JSON.stringify(establishmentSettingsJson()),
+      })
+    })
+    await billingFixture.mockBlockedAfterTrial()
+
+    await page.goto(ROUTES.app)
+
+    await expect(page).toHaveURL(/\/blocked-module\?.*module=analytics/)
+    await expect(page).toHaveURL(/returnTo=%2Fdashboard/)
+    await expect(page.getByRole('main').getByRole('alert')).toContainText(
+      'Dashboard está bloqueado',
+    )
+    await expect(page.getByRole('heading', { name: 'Estoque agora' })).toHaveCount(0)
+  })
+
   test('redirects an anonymous visitor to login', async ({ page }) => {
     await page.goto(ROUTES.app)
     await expect(page).toHaveURL(/\/login\?returnTo=%2Fdashboard$/)
@@ -71,6 +104,21 @@ test.describe('DashboardPage', () => {
     await page.goto(ROUTES.app)
     await expect(page).toHaveURL(/\/sales\/new\/?$/)
     await expect(page.getByRole('heading', { name: 'Nova venda' })).toBeVisible()
+  })
+
+  test('sends a blocked Operator to New Sale, blocked as PDV and not as the Dashboard', async ({
+    page,
+    identityFixture,
+    billingFixture,
+  }) => {
+    await identityFixture.mockOperatorSession()
+    await identityFixture.mockOperatorAccount()
+    await billingFixture.mockBlockedAfterTrial()
+
+    await page.goto(ROUTES.app)
+
+    await expect(page).toHaveURL(/\/blocked-module\?module=pdv&returnTo=%2Fsales%2Fnew$/)
+    await expect(page).not.toHaveURL(/module=analytics/)
   })
 
   test('keeps the unavailable-auth boundary on the protected dashboard', async ({

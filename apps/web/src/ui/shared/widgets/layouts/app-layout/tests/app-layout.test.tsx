@@ -29,6 +29,10 @@ vi.mock('../use-app-layout', () => ({
   useAppLayout: vi.fn(),
 }))
 
+vi.mock('@/ui/billing/widgets/components/trial-banner/use-trial-banner', () => ({
+  useTrialBanner: vi.fn(),
+}))
+
 vi.mock('@/ui/communication/widgets/components/notification-dropdown', () => ({
   NotificationDropdown: (_props: NotificationDropdownProps) => (
     <button type='button'>Notificações</button>
@@ -48,10 +52,12 @@ vi.mock('@/ui/communication/hooks/use-notification-realtime', () => ({
 
 import { AppLayout } from '../index'
 import { useAppLayout } from '../use-app-layout'
+import { useTrialBanner } from '@/ui/billing/widgets/components/trial-banner/use-trial-banner'
 import { useUrlPathname } from '@/ui/shared/hooks/use-url-pathname'
 import { useNotificationShellProvider } from '@/ui/communication/contexts/notification-shell-context/use-notification-shell-provider'
 
 const useAppLayoutMock = vi.mocked(useAppLayout)
+const useTrialBannerMock = vi.mocked(useTrialBanner)
 const useUrlPathnameMock = vi.mocked(useUrlPathname)
 const useNotificationShellProviderMock = vi.mocked(useNotificationShellProvider)
 
@@ -61,7 +67,12 @@ describe('AppLayout', () => {
   })
 
   beforeEach(() => {
-    useUrlPathnameMock.mockReturnValue({ pathname: ROUTES.app })
+    useTrialBannerMock.mockReturnValue({
+      isVisible: false,
+      remainingDaysLabel: '0 dias',
+      trialEndDate: null,
+    })
+    useUrlPathnameMock.mockReturnValue({ pathname: ROUTES.app, search: {} })
     useAppLayoutMock.mockReturnValue({
       account: null,
       error: null,
@@ -142,7 +153,10 @@ describe('AppLayout', () => {
 
   it('exposes the current route through accessible navigation state', () => {
     const managerItems = getSidebarItems(UserProfile.Manager)
-    useUrlPathnameMock.mockReturnValue({ pathname: '/products/portion-1/' })
+    useUrlPathnameMock.mockReturnValue({
+      pathname: '/products/portion-1/',
+      search: {},
+    })
     useAppLayoutMock.mockReturnValue({
       account: null,
       error: null,
@@ -161,6 +175,32 @@ describe('AppLayout', () => {
     expect(
       productsLinks.some((link) => link.getAttribute('aria-current') === 'page'),
     ).toBe(true)
+  })
+
+  it.each([
+    [{ module: 'mrp' }, 'Produtos'],
+    [{ returnTo: '/orders/order-1?page=2' }, 'Pedidos'],
+  ])('keeps the blocked module marked in the navigation: %o', (search, label) => {
+    useUrlPathnameMock.mockReturnValue({ pathname: ROUTES.blockedModule, search })
+    useAppLayoutMock.mockReturnValue({
+      account: null,
+      error: null,
+      handleLogout: vi.fn(),
+      handleMobileSidebarNavigate: vi.fn(),
+      handleMobileSidebarOpenChange: vi.fn(),
+      isPending: false,
+      isMobileSidebarOpen: false,
+      primaryItems: getSidebarItems(UserProfile.Manager),
+      secondaryItems: [],
+    })
+
+    render(<AppLayout />)
+
+    const current = screen
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page')
+    expect(current.length).toBeGreaterThan(0)
+    for (const link of current) expect(link.textContent).toBe(label)
   })
 
   it.each([
@@ -199,5 +239,34 @@ describe('AppLayout', () => {
 
     expect(screen.getAllByRole('button', { name: 'Notificações' })).not.toHaveLength(0)
     expect(screen.getByText('Conteúdo autenticado')).not.toBeNull()
+  })
+
+  it('places the trial banner in flow between the header and the page content', () => {
+    useTrialBannerMock.mockReturnValue({
+      isVisible: true,
+      remainingDaysLabel: '3 dias',
+      trialEndDate: '15 de junho de 2026',
+    })
+
+    render(
+      <AppLayout>
+        <p>Conteúdo autenticado</p>
+      </AppLayout>,
+    )
+
+    const banner = screen.getByRole('status')
+    expect(banner.previousElementSibling).toBe(screen.getByRole('banner'))
+    expect(banner.nextElementSibling).toBe(screen.getByRole('main'))
+    expect(screen.getByRole('main').textContent).toBe('Conteúdo autenticado')
+    expect(screen.getByRole('link', { name: 'Assinar agora' }).getAttribute('href')).toBe(
+      ROUTES.subscription,
+    )
+  })
+
+  it('leaves no banner slot content outside the reminder window', () => {
+    render(<AppLayout />)
+
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByRole('banner').nextElementSibling).toBe(screen.getByRole('main'))
   })
 })

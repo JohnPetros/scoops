@@ -30,6 +30,7 @@ import { Route as AuthenticatedOrdersIndexRouteImport } from './routes/_authenti
 import { Route as AuthenticatedNotificationsIndexRouteImport } from './routes/_authenticated/notifications/index'
 import { Route as AuthenticatedDiscountsIndexRouteImport } from './routes/_authenticated/discounts/index'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
+import { Route as AuthenticatedBlockedModuleIndexRouteImport } from './routes/_authenticated/blocked-module/index'
 import { Route as AuthenticatedAccountIndexRouteImport } from './routes/_authenticated/account/index'
 import { Route as AuthenticatedAccompanimentTypesIndexRouteImport } from './routes/_authenticated/accompaniment-types/index'
 import { Route as AuthenticatedUsersUserIdRouteImport } from './routes/_authenticated/users/$userId'
@@ -159,6 +160,12 @@ const AuthenticatedDashboardIndexRoute =
     path: '/dashboard/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedBlockedModuleIndexRoute =
+  AuthenticatedBlockedModuleIndexRouteImport.update({
+    id: '/blocked-module/',
+    path: '/blocked-module/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAccountIndexRoute =
   AuthenticatedAccountIndexRouteImport.update({
     id: '/account/',
@@ -276,6 +283,7 @@ export interface FileRoutesByFullPath {
   '/users/$userId': typeof AuthenticatedUsersUserIdRoute
   '/accompaniment-types/': typeof AuthenticatedAccompanimentTypesIndexRoute
   '/account/': typeof AuthenticatedAccountIndexRoute
+  '/blocked-module/': typeof AuthenticatedBlockedModuleIndexRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/discounts/': typeof AuthenticatedDiscountsIndexRoute
   '/notifications/': typeof AuthenticatedNotificationsIndexRoute
@@ -313,6 +321,7 @@ export interface FileRoutesByTo {
   '/users/$userId': typeof AuthenticatedUsersUserIdRoute
   '/accompaniment-types': typeof AuthenticatedAccompanimentTypesIndexRoute
   '/account': typeof AuthenticatedAccountIndexRoute
+  '/blocked-module': typeof AuthenticatedBlockedModuleIndexRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/discounts': typeof AuthenticatedDiscountsIndexRoute
   '/notifications': typeof AuthenticatedNotificationsIndexRoute
@@ -353,6 +362,7 @@ export interface FileRoutesById {
   '/_authenticated/users/$userId': typeof AuthenticatedUsersUserIdRoute
   '/_authenticated/accompaniment-types/': typeof AuthenticatedAccompanimentTypesIndexRoute
   '/_authenticated/account/': typeof AuthenticatedAccountIndexRoute
+  '/_authenticated/blocked-module/': typeof AuthenticatedBlockedModuleIndexRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/_authenticated/discounts/': typeof AuthenticatedDiscountsIndexRoute
   '/_authenticated/notifications/': typeof AuthenticatedNotificationsIndexRoute
@@ -393,6 +403,7 @@ export interface FileRouteTypes {
     | '/users/$userId'
     | '/accompaniment-types/'
     | '/account/'
+    | '/blocked-module/'
     | '/dashboard/'
     | '/discounts/'
     | '/notifications/'
@@ -430,6 +441,7 @@ export interface FileRouteTypes {
     | '/users/$userId'
     | '/accompaniment-types'
     | '/account'
+    | '/blocked-module'
     | '/dashboard'
     | '/discounts'
     | '/notifications'
@@ -469,6 +481,7 @@ export interface FileRouteTypes {
     | '/_authenticated/users/$userId'
     | '/_authenticated/accompaniment-types/'
     | '/_authenticated/account/'
+    | '/_authenticated/blocked-module/'
     | '/_authenticated/dashboard/'
     | '/_authenticated/discounts/'
     | '/_authenticated/notifications/'
@@ -651,6 +664,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/blocked-module/': {
+      id: '/_authenticated/blocked-module/'
+      path: '/blocked-module'
+      fullPath: '/blocked-module/'
+      preLoaderRoute: typeof AuthenticatedBlockedModuleIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/account/': {
       id: '/_authenticated/account/'
       path: '/account'
@@ -809,6 +829,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedUsersUserIdRoute: typeof AuthenticatedUsersUserIdRoute
   AuthenticatedAccompanimentTypesIndexRoute: typeof AuthenticatedAccompanimentTypesIndexRoute
   AuthenticatedAccountIndexRoute: typeof AuthenticatedAccountIndexRoute
+  AuthenticatedBlockedModuleIndexRoute: typeof AuthenticatedBlockedModuleIndexRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
   AuthenticatedDiscountsIndexRoute: typeof AuthenticatedDiscountsIndexRoute
   AuthenticatedNotificationsIndexRoute: typeof AuthenticatedNotificationsIndexRoute
@@ -832,6 +853,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccompanimentTypesIndexRoute:
     AuthenticatedAccompanimentTypesIndexRoute,
   AuthenticatedAccountIndexRoute: AuthenticatedAccountIndexRoute,
+  AuthenticatedBlockedModuleIndexRoute: AuthenticatedBlockedModuleIndexRoute,
   AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
   AuthenticatedDiscountsIndexRoute: AuthenticatedDiscountsIndexRoute,
   AuthenticatedNotificationsIndexRoute: AuthenticatedNotificationsIndexRoute,

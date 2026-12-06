@@ -7,6 +7,7 @@ import { IdentityService } from '@/rest/services/identity-service'
 import { MrpService } from '@/rest/services/mrp-service'
 import { PdvService } from '@/rest/services/pdv-service'
 import { AnalyticsService } from '@/rest/services/analytics-service'
+import { BillingService } from '@/rest/services/billing-service'
 
 import type { RestContextValue } from './types'
 
@@ -21,6 +22,7 @@ export function useRestContextProvider(): RestContextValue {
       pdvService: PdvService(restClient),
       communicationService: createCommunicationService(restClient),
       analyticsService: AnalyticsService(restClient),
+      billingService: BillingService(restClient),
     }),
     [restClient],
   )

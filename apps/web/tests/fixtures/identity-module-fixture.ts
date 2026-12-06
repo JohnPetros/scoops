@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { billingAccessHeaders } from './billing-module-fixture'
 import { accountResponse } from './identity-data-fixtures'
 
 const SESSION_COOKIE = 'scoops.session_token'
@@ -20,6 +21,8 @@ export const IdentityModuleFixture = (page: Page): IdentityModuleFixture => {
 
   const setSsrAuth = async (status: number, body: unknown) => {
     await page.context().setExtraHTTPHeaders({
+      // Default for extra pages and contexts; billingFixture overrides it per page.
+      ...billingAccessHeaders(),
       'x-scoops-playwright-auth': encodeURIComponent(JSON.stringify({ status, body })),
     })
   }

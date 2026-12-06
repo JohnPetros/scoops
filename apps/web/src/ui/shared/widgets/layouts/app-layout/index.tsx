@@ -1,5 +1,7 @@
 import type { PropsWithChildren } from 'react'
 
+import { getNavigationPathname } from '@/constants/routes'
+import { TrialBanner } from '@/ui/billing/widgets/components/trial-banner'
 import { NotificationShellContextProvider } from '@/ui/communication/contexts/notification-shell-context'
 import { useNotificationShellProvider } from '@/ui/communication/contexts/notification-shell-context/use-notification-shell-provider'
 import { useNotificationRealtime } from '@/ui/communication/hooks/use-notification-realtime'
@@ -15,7 +17,8 @@ export type AppLayoutProps = PropsWithChildren
 export { isSidebarItemActive } from './sidebar/sidebar-navigation/is-sidebar-item-active'
 
 export const AppLayout = ({ children }: AppLayoutProps) => {
-  const { pathname } = useUrlPathname()
+  const { pathname, search } = useUrlPathname()
+  const navigationPathname = getNavigationPathname(pathname, search)
   const {
     account,
     error,
@@ -48,7 +51,7 @@ export const AppLayout = ({ children }: AppLayoutProps) => {
       <div className='min-h-screen bg-background font-sans text-foreground'>
         <div className='flex min-h-screen w-full'>
           <AppLayoutSidebar
-            pathname={pathname}
+            pathname={navigationPathname}
             primaryItems={primaryItems}
             secondaryItems={secondaryItems}
           />
@@ -58,7 +61,8 @@ export const AppLayout = ({ children }: AppLayoutProps) => {
               onOpenMobileSidebar={() => handleMobileSidebarOpenChange(true)}
               userMenu={userMenu}
             />
-            <main className='mx-auto flex min-h-[calc(100vh-72px)] w-full max-w-screen-2xl flex-1 flex-col px-4 py-6 sm:px-6 lg:px-9 lg:py-7'>
+            <TrialBanner />
+            <main className='mx-auto flex w-full max-w-screen-2xl flex-1 flex-col px-4 py-6 sm:px-6 lg:px-9 lg:py-7'>
               {children}
             </main>
           </div>
@@ -69,7 +73,7 @@ export const AppLayout = ({ children }: AppLayoutProps) => {
             <AppLayoutSidebar
               mobile
               onNavigate={handleMobileSidebarNavigate}
-              pathname={pathname}
+              pathname={navigationPathname}
               primaryItems={primaryItems}
               secondaryItems={secondaryItems}
             />

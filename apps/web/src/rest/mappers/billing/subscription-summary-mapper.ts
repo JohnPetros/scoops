@@ -1,0 +1,16 @@
+import type { SubscriptionSummary } from '@scoops/core/billing/domain/structures'
+import { AppError } from '@scoops/core/shared/domain/errors'
+import { subscriptionSummaryResponseSchema } from '@scoops/validation'
+
+export const subscriptionSummaryMapper = (value: unknown): SubscriptionSummary => {
+  const result = subscriptionSummaryResponseSchema.safeParse(value)
+  if (!result.success) throw new AppError('A resposta da assinatura é inválida.')
+
+  const { trialStartedAt, trialEndsAt, ...summary } = result.data
+
+  return {
+    ...summary,
+    trialStartedAt: trialStartedAt ? new Date(trialStartedAt) : undefined,
+    trialEndsAt: trialEndsAt ? new Date(trialEndsAt) : undefined,
+  }
+}

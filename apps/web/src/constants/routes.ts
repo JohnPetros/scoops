@@ -1,4 +1,5 @@
 import type { GlobalSearchPageKey } from '@scoops/core/identity/domain/structures'
+import { type BlockedModuleSearch, blockedModuleSearchSchema } from '@scoops/validation'
 
 export const ROUTES = {
   root: '/',
@@ -32,6 +33,7 @@ export const ROUTES = {
   newDiscount: '/discounts/new',
   discountDetails: '/discounts/$discountId',
   subscription: '/subscription',
+  blockedModule: '/blocked-module',
   account: '/account',
   shopSettings: '/shop-settings',
   notifications: '/notifications',
@@ -50,6 +52,26 @@ export const GLOBAL_SEARCH_PAGE_ROUTES = {
   account: ROUTES.account,
   accompanimentTypes: ROUTES.accompanimentTypes,
 } satisfies Record<GlobalSearchPageKey, RoutePath>
+
+export type BlockedModule = NonNullable<BlockedModuleSearch['module']>
+
+export const ROUTE_PREFIX_MODULES: Readonly<Record<string, BlockedModule>> = {
+  [ROUTES.products]: 'mrp',
+  [ROUTES.accompanimentTypes]: 'mrp',
+  '/sales': 'pdv',
+  [ROUTES.orders]: 'pdv',
+  [ROUTES.salesChannels]: 'pdv',
+  [ROUTES.discounts]: 'pdv',
+  [ROUTES.app]: 'analytics',
+}
+
+export function getRouteModule(path: string): BlockedModule | undefined {
+  const [pathname] = path.split(/[?#]/, 1)
+
+  return Object.entries(ROUTE_PREFIX_MODULES).find(
+    ([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  )?.[1]
+}
 
 export function productRecipeRoute(productId: string): string {
   return ROUTES.productDetailsRecipe.replace('$productId', productId)
@@ -81,3 +103,19 @@ export function orderDetailsRoute(orderId: string): string {
 
 export type RouteName = keyof typeof ROUTES
 export type RoutePath = (typeof ROUTES)[RouteName]
+
+export const MODULE_ENTRY_ROUTES: Readonly<Record<BlockedModule, string>> = {
+  mrp: ROUTES.products,
+  pdv: ROUTES.orders,
+  analytics: ROUTES.app,
+}
+
+// The blocked page stands in for a module page, so navigation keeps that module marked.
+export function getNavigationPathname(pathname: string, search: Record<string, unknown>) {
+  if (pathname.replace(/\/$/, '') !== ROUTES.blockedModule) return pathname
+
+  const { module, returnTo } = blockedModuleSearchSchema.parse(search)
+  const blockedModule = module ?? (returnTo ? getRouteModule(returnTo) : undefined)
+
+  return blockedModule ? MODULE_ENTRY_ROUTES[blockedModule] : pathname
+}

@@ -39,6 +39,7 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-danger-bg: var(--danger-bg);
+  --color-danger-border: var(--danger-border);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
   --color-category-ingredient: var(--category-ingredient);
@@ -124,6 +125,7 @@
   --danger-vivid: #dc2626;
   --danger-soft: #fee2e2;
   --danger-bg: #fef2f2;
+  --danger-border: #fca5a5;
   --info: #1e40af;
   --info-soft: #dbeafe;
 

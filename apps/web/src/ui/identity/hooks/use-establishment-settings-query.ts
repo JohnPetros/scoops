@@ -10,13 +10,14 @@ export const establishmentSettingsQueryKey = [
   'establishment-settings',
 ] as const
 
-export const useEstablishmentSettingsQuery = () => {
+export const useEstablishmentSettingsQuery = ({ isEnabled = true } = {}) => {
   const { identityService } = useRestContext()
   const { retryLocalAccess } = useAuthContext()
   const { ensureSuccessfulResponse, toActionError } = useActionUtils()
 
   const query = useQuery({
     queryKey: establishmentSettingsQueryKey,
+    enabled: isEnabled,
     queryFn: async () => {
       try {
         const response = await identityService.getEstablishmentSettings()

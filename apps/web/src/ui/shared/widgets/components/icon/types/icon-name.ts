@@ -81,3 +81,8 @@ export type IconName =
   | 'receipt-text'
   | 'wallet'
   | 'wallet-cards'
+  | 'calendar-clock'
+  | 'hourglass'
+  | 'house'
+  | 'loader'
+  | 'lock-open'
