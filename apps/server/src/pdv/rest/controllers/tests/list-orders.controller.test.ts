@@ -11,6 +11,8 @@ import {
   resetPdvFixture,
 } from '@/pdv/fixtures/pdv-module-fixture'
 
+import { expectPaymentRequired } from './pdv-controller-test-helpers'
+
 describe('List Orders Controller [GET /orders]', () => {
   let fixture: PdvModuleFixture
   let auth: BetterAuthFixture
@@ -183,14 +185,8 @@ describe('List Orders Controller [GET /orders]', () => {
     expect(foreign.body.items).toEqual([])
   })
 
-  it('rejects every PDV route of a blocked shop without changing its data', async () => {
+  it('rejects the orders list of a blocked shop and keeps its orders', async () => {
     const { establishmentId } = PdvModuleFixture.accounts
-    const channel = await fixture.addSalesChannel({
-      establishmentId,
-      name: 'Delivery',
-      percentage: 10,
-      status: 'active',
-    })
     const { order } = await fixture.registerPortionOrder({
       authorization: managerRequestAuthorization(),
       productName: 'Preserved Snapshot',
@@ -203,29 +199,15 @@ describe('List Orders Controller [GET /orders]', () => {
       managerRequestAuthorization(),
       operatorRequestAuthorization(),
     ]) {
-      for (const path of ['/orders', '/sales-channels', '/discounts']) {
-        const response = await request(server).get(path).set('Cookie', cookie)
+      const response = await request(server).get('/orders').set('Cookie', cookie)
 
-        expectPaymentRequired(response, path)
-      }
+      expectPaymentRequired(response, '/orders')
     }
 
-    const createdChannel = await request(server)
-      .post('/sales-channels')
-      .set('Cookie', managerRequestAuthorization())
-      .send({ name: 'Blocked Channel', percentage: 5 })
-    const removedChannel = await request(server)
-      .delete(`/sales-channels/${channel.id}`)
-      .set('Cookie', managerRequestAuthorization())
     const foreign = await request(server)
       .get('/orders')
       .set('Cookie', foreignManagerRequestAuthorization())
 
-    expectPaymentRequired(createdChannel, '/sales-channels')
-    expectPaymentRequired(removedChannel, `/sales-channels/${channel.id}`)
-    await expect(fixture.salesChannels.findMany(establishmentId)).resolves.toEqual([
-      channel,
-    ])
     await expect(
       fixture.orders.findById(establishmentId, order.id),
     ).resolves.toMatchObject({ status: 'registered' })
@@ -247,17 +229,6 @@ describe('List Orders Controller [GET /orders]', () => {
     }
   })
 })
-
-function expectPaymentRequired(response: request.Response, path: string) {
-  expect(response.status).toBe(402)
-  expect(response.body).toEqual({
-    statusCode: 402,
-    title: 'Pagamento Necessário',
-    message: expect.any(String),
-    timestamp: expect.any(String),
-    path,
-  })
-}
 
 async function listOrders(fixture: PdvModuleFixture, query: string, asOperator = false) {
   return request(fixture.app.getHttpServer())

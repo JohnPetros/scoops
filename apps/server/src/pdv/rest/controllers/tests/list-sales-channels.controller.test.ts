@@ -2,14 +2,16 @@ import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import type { BetterAuthFixture } from '@/identity/fixtures/better-auth-fixture'
-import type { PdvModuleFixture } from '@/pdv/fixtures/pdv-module-fixture'
 import {
+  PdvModuleFixture,
   managerRequestAuthorization,
   operatorRequestAuthorization,
   preparePdvFixture,
   resetPdvFixture,
   salesChannelCreate,
 } from '@/pdv/fixtures/pdv-module-fixture'
+
+import { expectPaymentRequired } from './pdv-controller-test-helpers'
 
 describe('List Sales Channels Controller [GET /sales-channels]', () => {
   let fixture: PdvModuleFixture
@@ -51,5 +53,22 @@ describe('List Sales Channels Controller [GET /sales-channels]', () => {
     expect(operator.status).toBe(200)
     expect(operator.body).toEqual(manager.body)
     expect(anonymous.status).toBe(401)
+  })
+
+  it('rejects the channels list of a blocked shop', async () => {
+    await fixture.subscriptions.replace(PdvModuleFixture.accounts.establishmentId, {
+      status: 'blocked',
+    })
+
+    for (const cookie of [
+      managerRequestAuthorization(),
+      operatorRequestAuthorization(),
+    ]) {
+      const response = await request(fixture.app.getHttpServer())
+        .get('/sales-channels')
+        .set('Cookie', cookie)
+
+      expectPaymentRequired(response, '/sales-channels')
+    }
   })
 })

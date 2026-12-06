@@ -2,8 +2,8 @@ import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import type { BetterAuthFixture } from '@/identity/fixtures/better-auth-fixture'
-import type { PdvModuleFixture } from '@/pdv/fixtures/pdv-module-fixture'
 import {
+  PdvModuleFixture,
   foreignManagerRequestAuthorization,
   managerRequestAuthorization,
   operatorRequestAuthorization,
@@ -12,6 +12,7 @@ import {
 } from '@/pdv/fixtures/pdv-module-fixture'
 
 import { comboCreate } from './combo-controller-test-helpers'
+import { expectPaymentRequired } from './pdv-controller-test-helpers'
 
 describe('List Combos Controller [GET /discounts]', () => {
   let fixture: PdvModuleFixture
@@ -80,5 +81,22 @@ describe('List Combos Controller [GET /discounts]', () => {
     expect(operator.status).toBe(200)
     expect(foreign.status).toBe(200)
     expect(invalid.status).toBe(422)
+  })
+
+  it('rejects the discounts list of a blocked shop', async () => {
+    await fixture.subscriptions.replace(PdvModuleFixture.accounts.establishmentId, {
+      status: 'blocked',
+    })
+
+    for (const cookie of [
+      managerRequestAuthorization(),
+      operatorRequestAuthorization(),
+    ]) {
+      const response = await request(fixture.app.getHttpServer())
+        .get('/discounts')
+        .set('Cookie', cookie)
+
+      expectPaymentRequired(response, '/discounts')
+    }
   })
 })

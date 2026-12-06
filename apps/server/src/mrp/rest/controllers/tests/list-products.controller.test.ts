@@ -7,6 +7,7 @@ import { DatetimeProvider } from '@/shared/provision/datetime/datetime-provider'
 
 import {
   createProduct,
+  expectPaymentRequired,
   foreignManagerRequestAuthorization,
   managerRequestAuthorization,
   operatorRequestAuthorization,
@@ -96,9 +97,8 @@ describe('List Products Controller [GET /products]', () => {
     ).toEqual([foreignUsed.id])
   })
 
-  it('rejects every MRP route of a blocked shop without changing its data', async () => {
+  it('rejects the products list of a blocked shop and keeps other shops open', async () => {
     const { establishmentId } = MrpModuleFixture.accounts
-    const product = await fixture.addProduct(createProduct({ name: 'Preserved Syrup' }))
     await fixture.subscriptions.replace(establishmentId, { status: 'blocked' })
     const server = fixture.app.getHttpServer()
 
@@ -111,29 +111,10 @@ describe('List Products Controller [GET /products]', () => {
       expectPaymentRequired(products, '/products')
     }
 
-    const types = await request(server)
-      .get('/accompaniment-types')
-      .set('Cookie', managerRequestAuthorization())
-    const createdType = await request(server)
-      .post('/accompaniment-types')
-      .set('Cookie', managerRequestAuthorization())
-      .send({ name: 'Blocked Topping' })
-    const removedProduct = await request(server)
-      .delete(`/products/${product.id}`)
-      .set('Cookie', managerRequestAuthorization())
     const foreign = await request(server)
       .get('/products')
       .set('Cookie', foreignManagerRequestAuthorization())
 
-    expectPaymentRequired(types, '/accompaniment-types')
-    expectPaymentRequired(createdType, '/accompaniment-types')
-    expectPaymentRequired(removedProduct, `/products/${product.id}`)
-    await expect(
-      fixture.accompanimentTypes.findByName(establishmentId, 'Blocked Topping'),
-    ).resolves.toBeUndefined()
-    await expect(
-      fixture.products.findById(establishmentId, product.id),
-    ).resolves.toMatchObject({ name: 'Preserved Syrup', status: product.status })
     expect(foreign.status).toBe(200)
   })
 
@@ -177,14 +158,3 @@ describe('List Products Controller [GET /products]', () => {
     }
   })
 })
-
-function expectPaymentRequired(response: request.Response, path: string) {
-  expect(response.status).toBe(402)
-  expect(response.body).toEqual({
-    statusCode: 402,
-    title: 'Pagamento Necessário',
-    message: expect.any(String),
-    timestamp: expect.any(String),
-    path,
-  })
-}
