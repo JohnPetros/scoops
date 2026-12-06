@@ -5,5 +5,7 @@ import type {
 
 export interface TrialEligibilitiesRepository {
   add(input: TrialEligibilityCreate): Promise<TrialEligibility>
+  addMany(eligibilities: TrialEligibilityCreate[]): Promise<TrialEligibility[]>
   findByEmailHash(emailHash: string): Promise<TrialEligibility | undefined>
+  removeAll(): Promise<void>
 }

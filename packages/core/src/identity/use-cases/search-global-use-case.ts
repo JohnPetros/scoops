@@ -3,6 +3,7 @@ import type { GlobalSearchHit } from '#identity/domain/structures/global-search-
 import type { GlobalSearchPageKey } from '#identity/domain/structures/global-search-page-key.ts'
 import type { GlobalSearchProviderInput } from '#identity/domain/structures/global-search-provider-input.ts'
 import type { GlobalSearchResults } from '#identity/domain/structures/global-search-results.ts'
+import type { BillingAccessProvider } from '#identity/interfaces/billing-access-provider.ts'
 import type { IdentityGlobalSearchProvider } from '#identity/interfaces/identity-global-search-provider.ts'
 import type { MrpGlobalSearchProvider } from '#identity/interfaces/mrp-global-search-provider.ts'
 import type { PdvGlobalSearchProvider } from '#identity/interfaces/pdv-global-search-provider.ts'
@@ -74,6 +75,7 @@ export class SearchGlobalUseCase implements UseCase<Request, GlobalSearchResults
     private readonly identityProvider: IdentityGlobalSearchProvider,
     private readonly mrpProvider: MrpGlobalSearchProvider,
     private readonly pdvProvider: PdvGlobalSearchProvider,
+    private readonly billingAccessProvider: BillingAccessProvider,
   ) {}
 
   async execute({ actor, query }: Request): Promise<GlobalSearchResults> {
@@ -116,10 +118,13 @@ export class SearchGlobalUseCase implements UseCase<Request, GlobalSearchResults
     actor: Account,
     providerInput: GlobalSearchProviderInput,
   ): Promise<RecordSearchResults> {
-    const requests = this.createProviderRequests(
-      providerInput,
-      this.searchUsers(actor, providerInput),
+    const hasOperationalAccess = await this.billingAccessProvider.hasOperationalAccess(
+      providerInput.establishmentId,
     )
+    const userSearch = this.searchUsers(actor, providerInput)
+    const requests = hasOperationalAccess
+      ? this.createProviderRequests(providerInput, userSearch)
+      : this.createRestrictedRequests(userSearch)
     const results = await Promise.all(requests)
 
     return this.mapProviderResults(results)
@@ -135,6 +140,18 @@ export class SearchGlobalUseCase implements UseCase<Request, GlobalSearchResults
       userSearch,
       this.pdvProvider.searchSalesChannels(providerInput),
       this.pdvProvider.searchDiscounts(providerInput),
+    ] as const
+  }
+
+  private createRestrictedRequests(
+    userSearch: Promise<GlobalSearchHit[]>,
+  ): ProviderSearchRequests {
+    return [
+      Promise.resolve([]),
+      Promise.resolve([]),
+      userSearch,
+      Promise.resolve([]),
+      Promise.resolve([]),
     ] as const
   }
 

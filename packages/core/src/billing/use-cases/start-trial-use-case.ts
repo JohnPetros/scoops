@@ -1,67 +1,88 @@
-import type { BillingDatabaseRepositories } from '#billing/interfaces/billing-database.ts'
 import type { Subscription } from '#billing/domain/entities/subscription.ts'
 import { TrialStartedEvent } from '#billing/domain/events/trial-started-event.ts'
 import { BillingPlanCode } from '#billing/domain/structures/billing-plan.ts'
 import type { StartTrialRequest } from '#billing/domain/structures/start-trial-request.ts'
 import { SubscriptionStatus } from '#billing/domain/structures/subscription-status.ts'
-import type { BillingDatabase } from '#billing/interfaces/billing-database.ts'
-import { ConflictError } from '#shared/domain/errors/conflict-error.ts'
-import type { DatetimeProvider } from '#shared/interfaces/datetime-provider.ts'
+import type {
+  BillingDatabase,
+  BillingDatabaseRepositories,
+} from '#billing/interfaces/billing-database.ts'
+import type { TrialEmailHashProvider } from '#billing/interfaces/trial-email-hash-provider.ts'
 import type { UseCase } from '#shared/interfaces/use-case.ts'
+
+type Trial = {
+  establishmentId: string
+  emailHash: string
+  startedAt: Date
+  endsAt: Date
+}
+
+const TRIAL_DURATION_IN_MILLISECONDS = 14 * 24 * 60 * 60 * 1000
 
 export class StartTrialUseCase implements UseCase<StartTrialRequest, Subscription> {
   constructor(
     private readonly database: BillingDatabase,
-    private readonly datetimeProvider: DatetimeProvider,
+    private readonly trialEmailHashProvider: TrialEmailHashProvider,
   ) {}
 
   async execute(request: StartTrialRequest): Promise<Subscription> {
-    const now = this.datetimeProvider.now()
-    const trialEndsAt = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000)
+    const { startedAt } = request
+    const endsAt = new Date(startedAt.getTime() + TRIAL_DURATION_IN_MILLISECONDS)
 
-    const subscription = await this.database.run(
-      async ({
-        subscriptionsRepository,
-        trialEligibilitiesRepository,
-        eventsRepository,
-      }: BillingDatabaseRepositories) => {
-        const existingTrial = await trialEligibilitiesRepository.findByEmailHash(
-          request.emailHash,
-        )
+    return this.database.run(async (repositories) => {
+      const { establishmentId } = request
+      const emailHash = this.hashEmail(request.email)
+      const subscription =
+        await repositories.subscriptionsRepository.findByEstablishmentId(establishmentId)
+      if (subscription) return subscription
 
-        if (existingTrial)
-          throw new ConflictError('Este e-mail já utilizou o período de teste.')
+      const eligibility =
+        await repositories.trialEligibilitiesRepository.findByEmailHash(emailHash)
+      if (eligibility) return this.addBlockedSubscription(repositories, establishmentId)
 
-        const existingSubscription = await subscriptionsRepository.findByEstablishmentId(
-          request.establishmentId,
-        )
+      const trial = { establishmentId, emailHash, startedAt, endsAt }
+      return this.startTrial(repositories, trial)
+    })
+  }
 
-        if (existingSubscription) {
-          throw new ConflictError('O estabelecimento já possui uma assinatura.')
-        }
+  private hashEmail(email: string): string {
+    return this.trialEmailHashProvider.hash(email.trim().toLowerCase())
+  }
 
-        await trialEligibilitiesRepository.add({
-          emailHash: request.emailHash,
-          establishmentId: request.establishmentId,
-          startedAt: now,
-          endsAt: trialEndsAt,
-        })
+  private addBlockedSubscription(
+    { subscriptionsRepository }: BillingDatabaseRepositories,
+    establishmentId: string,
+  ): Promise<Subscription> {
+    return subscriptionsRepository.add({
+      establishmentId,
+      planCode: BillingPlanCode.Complete,
+      status: SubscriptionStatus.Blocked,
+    })
+  }
 
-        const subscription = await subscriptionsRepository.add({
-          establishmentId: request.establishmentId,
-          planCode: BillingPlanCode.Complete,
-          status: SubscriptionStatus.Trial,
-          trialStartedAt: now,
-          trialEndsAt,
-        })
-        const event = new TrialStartedEvent({
-          establishmentId: subscription.establishmentId,
-          trialStartedAt: subscription.trialStartedAt as Date,
-          trialEndsAt: subscription.trialEndsAt as Date,
-        })
-        await eventsRepository.add(event)
-        return subscription
-      },
+  private async startTrial(
+    repositories: BillingDatabaseRepositories,
+    { establishmentId, emailHash, startedAt, endsAt }: Trial,
+  ): Promise<Subscription> {
+    await repositories.trialEligibilitiesRepository.add({
+      emailHash,
+      establishmentId,
+      startedAt,
+      endsAt,
+    })
+    const subscription = await repositories.subscriptionsRepository.add({
+      establishmentId,
+      planCode: BillingPlanCode.Complete,
+      status: SubscriptionStatus.Trial,
+      trialStartedAt: startedAt,
+      trialEndsAt: endsAt,
+    })
+    await repositories.eventsRepository.add(
+      new TrialStartedEvent({
+        establishmentId,
+        trialStartedAt: startedAt,
+        trialEndsAt: endsAt,
+      }),
     )
 
     return subscription

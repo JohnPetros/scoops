@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { AccountFaker } from '#identity/domain/entities/fakers/index.ts'
 import type { GlobalSearchHit } from '#identity/domain/structures/global-search-hit.ts'
 import { UserProfile } from '#identity/domain/structures/user-profile.ts'
+import type { BillingAccessProvider } from '#identity/interfaces/billing-access-provider.ts'
 import type { IdentityGlobalSearchProvider } from '#identity/interfaces/identity-global-search-provider.ts'
 import type { MrpGlobalSearchProvider } from '#identity/interfaces/mrp-global-search-provider.ts'
 import type { PdvGlobalSearchProvider } from '#identity/interfaces/pdv-global-search-provider.ts'
@@ -13,7 +14,9 @@ function createSearchGlobalUseCase() {
   const identityProvider = mock<IdentityGlobalSearchProvider>()
   const mrpProvider = mock<MrpGlobalSearchProvider>()
   const pdvProvider = mock<PdvGlobalSearchProvider>()
+  const billingAccessProvider = mock<BillingAccessProvider>()
 
+  billingAccessProvider.hasOperationalAccess.mockResolvedValue(true)
   identityProvider.searchUsers.mockResolvedValue([])
   mrpProvider.searchProducts.mockResolvedValue([])
   pdvProvider.searchOrders.mockResolvedValue([])
@@ -24,7 +27,13 @@ function createSearchGlobalUseCase() {
     identityProvider,
     mrpProvider,
     pdvProvider,
-    useCase: new SearchGlobalUseCase(identityProvider, mrpProvider, pdvProvider),
+    billingAccessProvider,
+    useCase: new SearchGlobalUseCase(
+      identityProvider,
+      mrpProvider,
+      pdvProvider,
+      billingAccessProvider,
+    ),
   }
 }
 
@@ -242,5 +251,75 @@ describe('Search Global Use Case', () => {
     expect(pdvProvider.searchOrders).toHaveBeenCalledOnce()
     expect(pdvProvider.searchSalesChannels).toHaveBeenCalledOnce()
     expect(pdvProvider.searchDiscounts).toHaveBeenCalledOnce()
+  })
+
+  it('hides operational records from a shop without full access', async () => {
+    const { identityProvider, mrpProvider, pdvProvider, billingAccessProvider, useCase } =
+      createSearchGlobalUseCase()
+    const actor = AccountFaker.fake({ profile: UserProfile.Manager })
+    const userHit: GlobalSearchHit = {
+      kind: 'user',
+      userId: 'other-user',
+      label: 'User',
+      context: 'Operator',
+      status: 'Active',
+    }
+    billingAccessProvider.hasOperationalAccess.mockResolvedValue(false)
+    identityProvider.searchUsers.mockResolvedValue([userHit])
+
+    const result = await useCase.execute({ actor, query: 'pedidos' })
+
+    expect(result).toEqual({
+      pages: [{ kind: 'page', pageKey: 'orders', label: 'Pedidos' }],
+      orders: [],
+      products: [],
+      users: [userHit],
+      salesChannels: [],
+      discounts: [],
+    })
+    expect(billingAccessProvider.hasOperationalAccess).toHaveBeenCalledExactlyOnceWith(
+      actor.establishmentId,
+    )
+    expect(identityProvider.searchUsers).toHaveBeenCalledWith(
+      createSearchInput(actor, 'pedidos'),
+    )
+    expect(mrpProvider.searchProducts).not.toHaveBeenCalled()
+    expect(pdvProvider.searchOrders).not.toHaveBeenCalled()
+    expect(pdvProvider.searchSalesChannels).not.toHaveBeenCalled()
+    expect(pdvProvider.searchDiscounts).not.toHaveBeenCalled()
+  })
+
+  it('returns only page shortcuts to an Operator of a restricted shop', async () => {
+    const { identityProvider, billingAccessProvider, useCase } =
+      createSearchGlobalUseCase()
+    const actor = AccountFaker.fake({ profile: UserProfile.Operator })
+    billingAccessProvider.hasOperationalAccess.mockResolvedValue(false)
+
+    const result = await useCase.execute({ actor, query: 'produtos' })
+
+    expect(result).toEqual({
+      pages: [{ kind: 'page', pageKey: 'products', label: 'Produtos' }],
+      orders: [],
+      products: [],
+      users: [],
+      salesChannels: [],
+      discounts: [],
+    })
+    expect(identityProvider.searchUsers).not.toHaveBeenCalled()
+  })
+
+  it('fails the search when operational access cannot be read', async () => {
+    const { identityProvider, mrpProvider, billingAccessProvider, useCase } =
+      createSearchGlobalUseCase()
+    const actor = AccountFaker.fake({ profile: UserProfile.Manager })
+    billingAccessProvider.hasOperationalAccess.mockRejectedValue(
+      new Error('Access read failed'),
+    )
+
+    await expect(useCase.execute({ actor, query: 'orders' })).rejects.toThrow(
+      'Access read failed',
+    )
+    expect(identityProvider.searchUsers).not.toHaveBeenCalled()
+    expect(mrpProvider.searchProducts).not.toHaveBeenCalled()
   })
 })

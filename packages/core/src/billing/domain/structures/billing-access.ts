@@ -1,9 +1,7 @@
 import type { BillingAccessLevel } from '#billing/domain/structures/billing-access-level.ts'
-import type { SubscriptionStatus } from '#billing/domain/structures/subscription-status.ts'
+import type { BillingAccessStatus } from '#billing/domain/structures/billing-access-status.ts'
 
 export type BillingAccess = {
   readonly level: BillingAccessLevel
-  readonly status: SubscriptionStatus
-  readonly reason?: string
-  readonly retentionEndsAt?: Date
+  readonly status: BillingAccessStatus
 }
