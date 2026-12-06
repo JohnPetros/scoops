@@ -3,6 +3,7 @@ import { ApiResponse } from '@nestjs/swagger'
 import { globalSearchQuerySchema } from '@scoops/validation'
 import type { Account } from '@scoops/core/identity/domain/entities'
 import type {
+  BillingAccessProvider,
   IdentityGlobalSearchProvider,
   MrpGlobalSearchProvider,
   PdvGlobalSearchProvider,
@@ -31,8 +32,15 @@ export class SearchGlobalController {
     mrpProvider: MrpGlobalSearchProvider,
     @Inject(IDENTITY_PROVIDERS.globalSearchPdv)
     pdvProvider: PdvGlobalSearchProvider,
+    @Inject(IDENTITY_PROVIDERS.globalSearchBilling)
+    billingAccessProvider: BillingAccessProvider,
   ) {
-    this.useCase = new SearchGlobalUseCase(identityProvider, mrpProvider, pdvProvider)
+    this.useCase = new SearchGlobalUseCase(
+      identityProvider,
+      mrpProvider,
+      pdvProvider,
+      billingAccessProvider,
+    )
   }
 
   @Get()

@@ -182,7 +182,82 @@ describe('List Orders Controller [GET /orders]', () => {
     expect(foreign.status).toBe(200)
     expect(foreign.body.items).toEqual([])
   })
+
+  it('rejects every PDV route of a blocked shop without changing its data', async () => {
+    const { establishmentId } = PdvModuleFixture.accounts
+    const channel = await fixture.addSalesChannel({
+      establishmentId,
+      name: 'Delivery',
+      percentage: 10,
+      status: 'active',
+    })
+    const { order } = await fixture.registerPortionOrder({
+      authorization: managerRequestAuthorization(),
+      productName: 'Preserved Snapshot',
+      idempotencyKey: '55000000-0000-4000-8000-000000000121',
+    })
+    await fixture.subscriptions.replace(establishmentId, { status: 'blocked' })
+    const server = fixture.app.getHttpServer()
+
+    for (const cookie of [
+      managerRequestAuthorization(),
+      operatorRequestAuthorization(),
+    ]) {
+      for (const path of ['/orders', '/sales-channels', '/discounts']) {
+        const response = await request(server).get(path).set('Cookie', cookie)
+
+        expectPaymentRequired(response, path)
+      }
+    }
+
+    const createdChannel = await request(server)
+      .post('/sales-channels')
+      .set('Cookie', managerRequestAuthorization())
+      .send({ name: 'Blocked Channel', percentage: 5 })
+    const removedChannel = await request(server)
+      .delete(`/sales-channels/${channel.id}`)
+      .set('Cookie', managerRequestAuthorization())
+    const foreign = await request(server)
+      .get('/orders')
+      .set('Cookie', foreignManagerRequestAuthorization())
+
+    expectPaymentRequired(createdChannel, '/sales-channels')
+    expectPaymentRequired(removedChannel, `/sales-channels/${channel.id}`)
+    await expect(fixture.salesChannels.findMany(establishmentId)).resolves.toEqual([
+      channel,
+    ])
+    await expect(
+      fixture.orders.findById(establishmentId, order.id),
+    ).resolves.toMatchObject({ status: 'registered' })
+    expect(foreign.status).toBe(200)
+  })
+
+  it('rejects a shop whose trial is still being prepared', async () => {
+    await fixture.subscriptions.removeAll()
+
+    for (const cookie of [
+      managerRequestAuthorization(),
+      operatorRequestAuthorization(),
+    ]) {
+      const response = await request(fixture.app.getHttpServer())
+        .get('/orders')
+        .set('Cookie', cookie)
+
+      expectPaymentRequired(response, '/orders')
+    }
+  })
 })
+
+function expectPaymentRequired(response: request.Response, path: string) {
+  expect(response.status).toBe(402)
+  expect(response.body).toEqual({
+    statusCode: 402,
+    title: 'Pagamento Necessário',
+    message: expect.any(String),
+    timestamp: expect.any(String),
+    path,
+  })
+}
 
 async function listOrders(fixture: PdvModuleFixture, query: string, asOperator = false) {
   return request(fixture.app.getHttpServer())

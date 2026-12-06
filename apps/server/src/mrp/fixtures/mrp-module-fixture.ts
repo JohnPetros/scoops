@@ -1,4 +1,6 @@
 import type { INestApplication, Type } from '@nestjs/common'
+import { SubscriptionFaker } from '@scoops/core/billing/domain/entities/fakers'
+import type { SubscriptionsRepository } from '@scoops/core/billing/interfaces'
 import type { User } from '@scoops/core/identity/domain/entities'
 import {
   EstablishmentFaker,
@@ -47,6 +49,8 @@ import type {
 } from '@scoops/core/mrp/interfaces'
 import type { TestingModuleBuilder } from '@nestjs/testing'
 
+import { BillingModule } from '@/billing/billing.module'
+import { BILLING_REPOSITORIES } from '@/billing/constants'
 import { IDENTITY_PROVIDERS } from '@/identity/constants'
 import { IdentitySeeder } from '@/identity/database/identity-seeder'
 import { BetterAuthSessionIssuer } from '@/identity/provision/auth'
@@ -58,6 +62,8 @@ import { MrpModule } from '@/mrp/mrp.module'
 import { InngestModule } from '@/shared/messaging/inngest/inngest.module'
 import { SharedModule } from '@/shared/shared.module'
 import { RestFixture } from '@/shared/rest/tests/rest-fixture'
+
+const TRIAL_DURATION_MS = 14 * 24 * 60 * 60 * 1000
 
 export class MrpModuleFixture {
   static readonly accounts = {
@@ -79,6 +85,7 @@ export class MrpModuleFixture {
         imports: [
           SharedModule,
           IdentityModule,
+          BillingModule,
           MrpModule,
           InngestModule.forRoot({ functions: [] }),
         ],
@@ -196,7 +203,12 @@ export class MrpModuleFixture {
       registrationAttempts: [],
     })
     await this.get<MrpSeeder>(MrpSeeder).run()
+    await this.seedTrialSubscriptions()
     return users
+  }
+
+  get subscriptions(): SubscriptionsRepository {
+    return this.get(BILLING_REPOSITORIES.subscriptions)
   }
 
   authenticate(setUser: (token: string, user: { id: string; email: string }) => void) {
@@ -255,6 +267,20 @@ export class MrpModuleFixture {
     input: readonly Omit<ProductionIngredient, 'id'>[],
   ): Promise<readonly ProductionIngredient[]> {
     return this.productionIngredients.addMany(input)
+  }
+
+  private async seedTrialSubscriptions() {
+    const ids = MrpModuleFixture.accounts
+
+    for (const establishmentId of [ids.establishmentId, ids.foreignEstablishmentId]) {
+      await this.subscriptions.add(
+        SubscriptionFaker.fake({
+          establishmentId,
+          trialStartedAt: new Date(),
+          trialEndsAt: new Date(Date.now() + TRIAL_DURATION_MS),
+        }),
+      )
+    }
   }
 
   close() {

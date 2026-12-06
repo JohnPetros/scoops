@@ -1,6 +1,8 @@
 import type { INestApplication, Type } from '@nestjs/common'
 import request from 'supertest'
 import type { User } from '@scoops/core/identity/domain/entities'
+import { SubscriptionFaker } from '@scoops/core/billing/domain/entities/fakers'
+import type { SubscriptionsRepository } from '@scoops/core/billing/interfaces'
 import {
   EstablishmentFaker,
   UserFaker,
@@ -57,6 +59,8 @@ import type { TestingModuleBuilder } from '@nestjs/testing'
 import type { EventPayload, InngestFunction } from 'inngest'
 import { eq } from 'drizzle-orm'
 
+import { BillingModule } from '@/billing/billing.module'
+import { BILLING_REPOSITORIES } from '@/billing/constants'
 import { IDENTITY_PROVIDERS } from '@/identity/constants'
 import { IdentitySeeder } from '@/identity/database/identity-seeder'
 import { BetterAuthSessionIssuer } from '@/identity/provision/auth'
@@ -122,9 +126,12 @@ const PORTION_ORDER_LINE_DEFAULTS = {
   accompanimentIds: [] as string[],
 }
 
+const TRIAL_DURATION_MS = 14 * 24 * 60 * 60 * 1000
+
 const PDV_FIXTURE_IMPORTS = [
   SharedModule,
   IdentityModule,
+  BillingModule,
   MrpModule,
   PdvModule,
   InngestModule.forRoot({ functions: [] }),
@@ -636,7 +643,26 @@ export class PdvModuleFixture {
     })
     await this.mrpSeeder.run()
     await this.seeder.run()
+    await this.seedTrialSubscriptions()
     return users
+  }
+
+  get subscriptions(): SubscriptionsRepository {
+    return this.get(BILLING_REPOSITORIES.subscriptions)
+  }
+
+  private async seedTrialSubscriptions() {
+    const ids = PdvModuleFixture.accounts
+
+    for (const establishmentId of [ids.establishmentId, ids.foreignEstablishmentId]) {
+      await this.subscriptions.add(
+        SubscriptionFaker.fake({
+          establishmentId,
+          trialStartedAt: new Date(),
+          trialEndsAt: new Date(Date.now() + TRIAL_DURATION_MS),
+        }),
+      )
+    }
   }
 
   authenticate(setUser: (token: string, user: { id: string; email: string }) => void) {

@@ -12,6 +12,7 @@ import {
   BadRequestError,
   ConflictError,
   NotFoundError,
+  PaymentRequiredError,
   ServiceUnavailableError,
   TooManyRequestsError,
 } from '@scoops/core/shared/domain/errors'
@@ -22,6 +23,16 @@ import {
   getOperationalRouteTemplate,
   getOperationalStatusClass,
 } from '@/shared/provision/telemetry/sentry-telemetry-provider'
+
+const APP_ERROR_STATUS_CODES = [
+  [NotFoundError, HttpStatus.NOT_FOUND],
+  [AuthorizationError, HttpStatus.UNAUTHORIZED],
+  [BadRequestError, HttpStatus.BAD_REQUEST],
+  [PaymentRequiredError, HttpStatus.PAYMENT_REQUIRED],
+  [ConflictError, HttpStatus.CONFLICT],
+  [TooManyRequestsError, HttpStatus.TOO_MANY_REQUESTS],
+  [ServiceUnavailableError, HttpStatus.SERVICE_UNAVAILABLE],
+] as const
 
 export type ErrorResponse = {
   readonly statusCode: number
@@ -86,40 +97,9 @@ export class GlobalErrorHandler implements ExceptionFilter {
       }
     }
 
-    if (exception instanceof NotFoundError) {
-      return this.createSharedErrorResponse(exception, HttpStatus.NOT_FOUND, path)
-    }
-
-    if (exception instanceof AuthorizationError) {
-      return this.createSharedErrorResponse(exception, HttpStatus.UNAUTHORIZED, path)
-    }
-
-    if (exception instanceof BadRequestError) {
-      return this.createSharedErrorResponse(exception, HttpStatus.BAD_REQUEST, path)
-    }
-
-    if (exception instanceof ConflictError) {
-      return this.createSharedErrorResponse(exception, HttpStatus.CONFLICT, path)
-    }
-
-    if (exception instanceof TooManyRequestsError) {
-      return this.createSharedErrorResponse(exception, HttpStatus.TOO_MANY_REQUESTS, path)
-    }
-
-    if (exception instanceof ServiceUnavailableError) {
-      return this.createSharedErrorResponse(
-        exception,
-        HttpStatus.SERVICE_UNAVAILABLE,
-        path,
-      )
-    }
-
     if (exception instanceof AppError) {
-      return this.createSharedErrorResponse(
-        exception,
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        path,
-      )
+      const statusCode = this.getAppErrorStatusCode(exception)
+      return this.createSharedErrorResponse(exception, statusCode, path)
     }
 
     return {
@@ -129,6 +109,14 @@ export class GlobalErrorHandler implements ExceptionFilter {
       timestamp,
       path,
     }
+  }
+
+  private getAppErrorStatusCode(exception: AppError): HttpStatus {
+    const match = APP_ERROR_STATUS_CODES.find(
+      ([errorClass]) => exception instanceof errorClass,
+    )
+
+    return match?.[1] ?? HttpStatus.INTERNAL_SERVER_ERROR
   }
 
   private createSharedErrorResponse(
