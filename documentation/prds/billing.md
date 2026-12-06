@@ -443,26 +443,25 @@ and PRQ-19
 | `Active` | Paid period confirmed | Full |
 | `In tolerance` | Renewal or invoice-overage charge failed, or chargeback occurred, no more than seven days ago | Full |
 | `Scheduled cancellation` | Renewal cancelled, paid period still valid | Full until the end date |
-| `Blocked` | Trial ended, tolerance expired, canceled period ended, or refund was issued | Subscription, My Account, and read-only Manager Dashboard; other operational modules blocked |
-| `Scheduled disposal` | Block achieved 90-day retention and an operational disposal job is scheduled | Subscription, My Account, and read-only Manager Dashboard until operational completion; other operational modules blocked |
+| `Blocked` | Trial ended, no trial was available because the establishment or the first Manager's email already used one, tolerance expired, canceled period ended, or refund was issued | Subscription and My Account; Dashboard and other operational modules blocked |
+| `Scheduled disposal` | Block achieved 90-day retention and an operational disposal job is scheduled | Subscription and My Account until operational completion; Dashboard and other operational modules blocked |
 | `Disposed` | Operational data removed by the future operational lifecycle | None |
 
 - **Source of financial truth:** events and queries authenticated to Asaas
   determine payments; Scoops determines access from the state
   reconciled.
 - **Authorization:** Billing-controlled protected routes and operations must validate subscription
-  state server-side, without depending only on the interface. Analytics Dashboard requests
-  separately authorize an active Manager and active, matching establishment, without consulting
-  Billing state.
-- **Scope blocked:** a blocked ice cream shop can access Subscription, My Account, Sign Out, and the
-  read-only Manager Dashboard. Dashboard access is an explicit exception to the block; all other
-  operational modules remain blocked. The current product exposes no customer-facing deletion
-  danger zone.
+  state server-side, without depending only on the interface. Analytics Dashboard requests are
+  Billing-controlled: they authorize an active Manager and active, matching establishment, and a
+  blocked or pending subscription rejects them with HTTP 402 like any other operational module.
+- **Scope blocked:** a blocked ice cream shop can access Subscription, My Account and Sign Out.
+  The Dashboard is an operational module and is blocked like every other one. The current product
+  exposes no customer-facing deletion danger zone.
 - **Preservation:** blocking should not change or delete operational data.
 - **Application time:** the new state must affect access within 60 seconds
   upon receipt of a valid webhook.
 - **Sessions:** changing to blocked should remove access to blocked operational modules, including
-  from sessions already open. It must not remove an active Manager's read-only Dashboard access.
+  from sessions already open, including the Dashboard.
 - **Reactivation:** payment confirmed during the 90 days must restore
   automatically full access without changing data.
 - **Invoicing entitlement:** Tax invoice issuance must be available only while
@@ -481,8 +480,8 @@ and PRQ-19
 - **Empty state:** if there is no subscription after trial, present the offer and
   subscription action.
 - **Action blocked:** when trying to open a blocked operational module, explain the reason and
-  direct Managers to Subscription; Dashboard remains available to active Managers, and Operators
-  receive guidance to look for a Manager.
+  direct Managers to Subscription; the Dashboard is explained the same way, and Operators receive
+  guidance to look for a Manager.
 - **Responsiveness:** the lock must keep egress and recovery accessible in
   small screens.
 - **Accessibility:** state, cause and solution must be textual and not depend
@@ -1412,7 +1411,7 @@ flowchart LR
 ### Journey C — Subscribe after trial expiration
 
 1. The Manager enters Scoops blocked.
-2. The system allows the read-only Dashboard, Subscription, My Account and Logout; other
+2. The system allows Subscription, My Account and Logout; the Dashboard and the other
    operational modules remain blocked and no deletion action is shown to the customer.
 3. The Manager selects the plan and completes the checkout.
 4. While payment is pending, the block remains.
@@ -1499,7 +1498,7 @@ flowchart LR
 
 1. The Manager enters an ice cream shop that has been locked for less than 90 days.
 2. The system shows the preserved data, the future operational-disposal date and
-   the offer, while keeping the read-only Dashboard available until operational disposal.
+   the offer, while keeping Subscription and My Account available until operational disposal.
 3. The Manager completes a new payment.
 4. After confirmation, the system cancels the scheduled operational disposal and reactivates all
    modules in up to 60 seconds.

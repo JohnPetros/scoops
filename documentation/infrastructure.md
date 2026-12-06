@@ -56,8 +56,9 @@ workflow's `RUNTIME_SETTINGS` list and to the job or step `env`.
 
 App secrets live only in Coolify, in each server application's environment
 variables: `DATABASE_URL`, `DATABASE_LISTENER_URL` (optional),
-`BETTER_AUTH_SECRET`, `SCOOPS_PDV_PREVIEW_TOKEN_SECRET`, `RESEND_API_KEY`,
-`INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`. The sync upserts only the
+`BETTER_AUTH_SECRET`, `SCOOPS_PDV_PREVIEW_TOKEN_SECRET`,
+`SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET`, `RESEND_API_KEY`, `INNGEST_EVENT_KEY`
+and `INNGEST_SIGNING_KEY`. The sync upserts only the
 workflow's settings, so it leaves them in place, and rotating one takes a
 Coolify restart rather than a deploy. The server checks its environment at
 startup, so a missing secret fails the health check and Coolify keeps the
