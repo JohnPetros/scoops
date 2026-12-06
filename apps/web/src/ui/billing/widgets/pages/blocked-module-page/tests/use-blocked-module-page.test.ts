@@ -189,6 +189,35 @@ describe('useBlockedModulePage', () => {
     )
   })
 
+  it('blocks a Manager and an Operator at the none level instead of loading forever', async () => {
+    getAccessMock.mockResolvedValue(
+      new RestResponse({
+        body: { level: BillingAccessLevel.None, status: SubscriptionStatus.Deleted },
+      }),
+    )
+    mockSummary({ status: SubscriptionStatus.Deleted })
+    const manager = renderBlockedModulePage()
+
+    await settle()
+
+    expect(manager.result.current.view).toBe('manager')
+    expect(manager.result.current.panel).toMatchObject({
+      role: 'alert',
+      title: 'Produtos está bloqueado',
+    })
+    expect(getCurrentSubscriptionMock).toHaveBeenCalledTimes(1)
+    cleanup()
+
+    mockProfile(UserProfile.Operator)
+    const operator = renderBlockedModulePage()
+
+    await settle()
+
+    expect(operator.result.current.view).toBe('operator')
+    expect(operator.result.current.panel?.title).toBe('Produtos está bloqueado')
+    expect(getCurrentSubscriptionMock).toHaveBeenCalledTimes(1)
+  })
+
   it('gives no reason from a summary cached while the trial was preparing', async () => {
     mockSummary({
       status: BillingAccessPendingStatus,

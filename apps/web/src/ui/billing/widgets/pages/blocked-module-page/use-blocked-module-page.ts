@@ -217,7 +217,8 @@ export function useBlockedModulePage({ module, returnTo }: BlockedModulePageProp
     refetchBillingAccess,
   } = useBillingAccessQuery()
   const isBlocked =
-    billingAccess?.level === BillingAccessLevel.Restricted &&
+    billingAccess !== undefined &&
+    billingAccess.level !== BillingAccessLevel.Full &&
     billingAccess.status !== BillingAccessPendingStatus
   const { subscription, timeZone, hasDetailsFailed, refetchDetails } =
     useManagerBlockDetails(isManager && isBlocked)
