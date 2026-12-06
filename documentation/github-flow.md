@@ -150,6 +150,11 @@ the final CI gate and calls `implement-spec` for corrections. Merge into `main` 
 resolved, the required CI passes, the branch has no conflicts with `main`, and
 any skipped validation or known risk is written in the PR.
 
+A push to `main` deploys staging, so a PR that adds a required server secret
+must not merge until that secret exists in Coolify for staging. Production needs
+it before the release PR that carries the change merges. The secret list is in
+[`infrastructure.md`](infrastructure.md).
+
 ---
 
 ## Continuous integration

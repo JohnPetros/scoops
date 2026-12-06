@@ -64,6 +64,13 @@ Coolify restart rather than a deploy. The server checks its environment at
 startup, so a missing secret fails the health check and Coolify keeps the
 running version. The web app has no runtime secrets.
 
+`SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET` has two extra rules. It must already
+exist in Coolify for staging before a change that requires it merges into
+`main`, because that push deploys staging, and for production before the
+release PR that carries it merges. It must not be rotated: it keys the stored
+hashes of the emails that already used a trial, so a new value makes every one
+of those emails eligible for another trial.
+
 | | Staging | Production |
 | --- | --- | --- |
 | Trigger | Matching pushes to `main` | Merge of a release PR into `production` |
