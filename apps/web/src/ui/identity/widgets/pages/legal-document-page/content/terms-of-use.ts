@@ -5,8 +5,8 @@ export const TERMS_OF_USE: LegalDocument = {
   description:
     'Conheça as condições de acesso ao Scoops e as responsabilidades de quem utiliza a plataforma.',
   route: 'termsOfUse',
-  version: '0.1 — minuta',
-  updatedAt: '11 de outubro de 2026',
+  version: '0.2 — minuta',
+  updatedAt: '4 de dezembro de 2026',
   sections: [
     {
       id: 'sobre-o-scoops',
@@ -29,7 +29,7 @@ export const TERMS_OF_USE: LegalDocument = {
       id: 'plano-e-assinatura',
       title: '3. Teste, plano e cobrança',
       paragraphs: [
-        'A oferta comercial prevista é o plano Scoops Completo por R$ 79,90 por mês, com impostos inclusos, usuários, produtos, pedidos e movimentações ilimitados. O teste gratuito dura 14 dias e não exige cartão de crédito. Esses limites comerciais não dispensam o uso regular da plataforma.',
+        'A oferta comercial prevista é o plano Scoops Completo por R$ 99,90 por mês, com impostos inclusos, sem outras taxas, e com usuários, produtos, pedidos e movimentações ilimitados. O teste gratuito dura 14 dias e não exige cartão de crédito. Esses limites comerciais não dispensam o uso regular da plataforma.',
         'Quando a contratação paga estiver disponível, o checkout informará preço, recorrência, meios de pagamento e condições aplicáveis antes da confirmação. O pagamento confirmado inicia o período mensal contratado. A cobrança recorrente depende da autorização fornecida no fluxo de contratação.',
         'Recursos de assinatura ainda em implementação não devem ser considerados disponíveis apenas por constarem nesta minuta. Alterações de preço serão comunicadas previamente, respeitando a oferta contratada e a legislação aplicável.',
       ],

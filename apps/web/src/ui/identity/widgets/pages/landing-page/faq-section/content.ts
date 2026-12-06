@@ -17,11 +17,12 @@ export const LANDING_FAQ_QUESTIONS: readonly LandingFaqQuestion[] = [
   },
   {
     id: 'plan',
-    question: 'O que está incluído nos R$ 79,90/mês?',
+    question: 'O que está incluído nos R$ 99,90/mês?',
     title: 'Tudo incluído, sem limites de uso.',
     paragraphs: [
-      'O Scoops Completo custa R$ 79,90 por mês, com impostos inclusos e todos os recursos em uma única assinatura.',
+      'O Scoops Completo custa R$ 99,90 por mês, com impostos inclusos e todos os recursos em uma única assinatura.',
       'Usuários, produtos, pedidos e movimentações são ilimitados.',
+      'Sem outras taxas: implantação, usuários adicionais e cancelamento custam R$ 0.',
     ],
   },
   {
