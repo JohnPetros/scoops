@@ -202,45 +202,4 @@ describe('Register Ice Cream Shop Onboarding Controller [POST /registration-atte
       await realFixture.close()
     }
   })
-
-  it('keeps the Better Auth session read unlimited while sign-in stays rate limited', async () => {
-    const realFixture = await RestFixture.register({
-      imports: [SharedModule, IdentityModule, InngestModule.forRoot({ functions: [] })],
-    })
-
-    try {
-      const auth = realFixture.app.get(IDENTITY_PROVIDERS.betterAuth)
-      const envProvider = realFixture.app.get(EnvProvider)
-      const baseUrl = envProvider.get('SCOOPS_SERVER_APP_URL')
-      const origin = getTrustedOrigins(envProvider.get('SCOOPS_WEB_APP_URL'))[0] ?? ''
-
-      const sessionStatuses: number[] = []
-      for (let call = 0; call < 130; call += 1) {
-        const response = await auth.handler(
-          new Request(`${baseUrl}/api/auth/get-session`),
-        )
-        sessionStatuses.push(response.status)
-      }
-
-      const signInStatuses: number[] = []
-      for (let attempt = 0; attempt < 6; attempt += 1) {
-        const response = await auth.handler(
-          new Request(`${baseUrl}/api/auth/sign-in/email`, {
-            method: 'POST',
-            headers: { Origin: origin, 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              email: 'rate-limit@example.com',
-              password: 'wrong-password-1',
-            }),
-          }),
-        )
-        signInStatuses.push(response.status)
-      }
-
-      expect(sessionStatuses.filter((status) => status !== 200)).toEqual([])
-      expect(signInStatuses).toContain(429)
-    } finally {
-      await realFixture.close()
-    }
-  })
 })

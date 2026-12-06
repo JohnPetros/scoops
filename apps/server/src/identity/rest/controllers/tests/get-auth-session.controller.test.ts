@@ -4,7 +4,9 @@ import {
   UserProfile,
   UserStatus,
 } from '@scoops/core/identity/domain/structures'
-import { IDENTITY_REPOSITORIES } from '@/identity/constants'
+import { IDENTITY_PROVIDERS, IDENTITY_REPOSITORIES } from '@/identity/constants'
+import { getTrustedOrigins } from '@/identity/provision/auth'
+import { EnvProvider } from '@/shared/provision/env/env-provider'
 import type {
   EstablishmentsRepository,
   UsersRepository,
@@ -151,5 +153,36 @@ describe('Get Auth Session Controller [GET /auth/session]', () => {
 
     expect(response.status).toBe(401)
     expect(response.body).toMatchObject({ title: 'Autenticação necessária' })
+  })
+
+  it('keeps the Better Auth session read the web makes unlimited while sign-in stays rate limited', async () => {
+    const auth = fixture.app.get(IDENTITY_PROVIDERS.betterAuth)
+    const envProvider = fixture.app.get(EnvProvider)
+    const baseUrl = envProvider.get('SCOOPS_SERVER_APP_URL')
+    const origin = getTrustedOrigins(envProvider.get('SCOOPS_WEB_APP_URL'))[0] ?? ''
+
+    const sessionStatuses: number[] = []
+    for (let call = 0; call < 130; call += 1) {
+      const response = await auth.handler(new Request(`${baseUrl}/api/auth/get-session`))
+      sessionStatuses.push(response.status)
+    }
+
+    const signInStatuses: number[] = []
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const response = await auth.handler(
+        new Request(`${baseUrl}/api/auth/sign-in/email`, {
+          method: 'POST',
+          headers: { Origin: origin, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: 'rate-limit@example.com',
+            password: 'wrong-password-1',
+          }),
+        }),
+      )
+      signInStatuses.push(response.status)
+    }
+
+    expect(sessionStatuses.filter((status) => status !== 200)).toEqual([])
+    expect(signInStatuses).toContain(429)
   })
 })
