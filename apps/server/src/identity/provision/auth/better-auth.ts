@@ -107,6 +107,7 @@ export function createBetterAuth(
     rateLimit: {
       enabled: true,
       customStorage: createBetterAuthRateLimitStorage(database),
+      customRules: { '/get-session': false },
     },
     user: {
       changeEmail: { enabled: false },
