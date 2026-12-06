@@ -162,3 +162,10 @@ export {
   salesChannelsSearchSchema,
   type SalesChannelAdjustmentFilter,
 } from './web/sales-channels-search-schema.ts'
+export { establishmentActivatedEventSchema } from './billing/establishment-activated-event-schema.ts'
+export { billingAccessResponseSchema } from './billing/billing-access-response-schema.ts'
+export { subscriptionSummaryResponseSchema } from './billing/subscription-summary-response-schema.ts'
+export {
+  blockedModuleSearchSchema,
+  type BlockedModuleSearch,
+} from './web/blocked-module-search-schema.ts'
