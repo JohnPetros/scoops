@@ -20,14 +20,14 @@ unassigned or a kebab-case <responsibility>-builder name. -->
 | Task | Outcome | Builder | Depends on | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
 | T1 | Core: Billing contracts, access strategy, use cases, activation event, search access port, 402 error and their tests | Direct | none | completed | Revision 2 (Q34) change delivered. Builder reassigned to Direct: the change is small and its original builder session ended |
-| T2 | Validation: Billing event, response, route search and server environment schemas | Direct | T1 | completed | Revision 3 (Q38–Q41) delivered directly and checked; the original builder session ended |
+| T2 | Validation: Billing event, response, route search and server environment schemas | Direct | T1 | completed | Review cycle 1: FND-37 (compose `emailSchema`) |
 | T3 | Server Billing module: persistence and migration, trial start job, access endpoints, gate mechanism, secret wiring and seed | Direct | T1, T2 | completed | Revision 2 (Q34) change delivered. Builder reassigned to Direct: the change is small and its original builder session ended |
-| T4 | Server enforcement: gate on MRP and PDV, global search filtering, module fixtures and controller tests | Direct | T1, T3 | completed | Revision 3 (Q38–Q41) delivered directly and checked; the original builder session ended |
+| T4 | Server enforcement: gate on MRP and PDV, global search filtering, module fixtures and controller tests | Direct | T1, T3 | completed | Review cycle 1: FND-34 (402 tests move to the owning controllers' test files) |
 | T5 | Web access layer: Billing REST service, route gating, 402 redirect and Playwright billing fixture | Direct | T1, T2 | completed | Revision 3 (Q38–Q41) delivered directly and checked; the original builder session ended |
-| T6 | Web pages: Subscription and Blocked module with their routes, widget tests and Playwright suites | Direct | T1, T2, T5 | completed | Revision 3 (Q38–Q41) delivered directly and checked; the original builder session ended |
+| T6 | Web pages: Subscription and Blocked module with their routes, widget tests and Playwright suites | Direct | T1, T2, T5 | completed | Review cycle 1: FND-35 (level `none` on the blocked page) |
 | T7 | Web trial banner and app layout slot with widget tests and layout suite | web-trial-banner-builder | T1, T5 | completed | none |
 | T8 | Landing offer and Terms of Use at the new price, with their Playwright tests | web-landing-offer-builder | none | completed | none |
-| T9 | Authority documents: PRD corrections, infrastructure secret list and Spec | Direct | none | completed | none |
+| T9 | Authority documents: PRD corrections, infrastructure secret list and Spec | Direct | none | completed | Review cycle 1: FND-39 (secret prerequisite and rotation rule) |
 | T10 | Landing order screenshots captured from the integrated seeded app | Direct | T3, T4, T6, T7 | completed | none |
 
 ## Progress
@@ -73,7 +73,7 @@ unassigned or a kebab-case <responsibility>-builder name. -->
 
 | Path | Change | Task | FR/AC | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `packages/validation/src/billing/establishment-activated-event-schema.ts` | Create | T2 | FR-03, AC-05 | completed | none |
+| `packages/validation/src/billing/establishment-activated-event-schema.ts` | Create | T2 | FR-03, AC-05 | completed | Review cycle 1: FND-37 |
 | `packages/validation/src/billing/billing-access-response-schema.ts` | Create | T2 | FR-08, AC-17 | completed | none |
 | `packages/validation/src/billing/subscription-summary-response-schema.ts` | Create | T2 | FR-08, FR-09, AC-18 | completed | none |
 | `packages/validation/src/web/blocked-module-search-schema.ts` | Create | T2 | FR-11, AC-26, AC-27, AC-32 | completed | Revision 3 (Q38): reopened for the Dashboard block |
@@ -132,9 +132,18 @@ unassigned or a kebab-case <responsibility>-builder name. -->
 | `apps/server/src/pdv/decorators/discounts-controller.ts` | Modify | T4 | FR-06, AC-12 | completed | none |
 | `apps/server/src/pdv/decorators/sales-channels-controller.ts` | Modify | T4 | FR-06, AC-12 | completed | none |
 | `apps/server/src/mrp/fixtures/mrp-module-fixture.ts` | Modify | T4 | FR-06, AC-12 | completed | none |
-| `apps/server/src/mrp/rest/controllers/tests/list-products.controller.test.ts` | Modify | T4 | FR-06, AC-12, AC-13, AC-15 | completed | none |
+| `apps/server/src/mrp/rest/controllers/tests/list-products.controller.test.ts` | Modify | T4 | FR-06, AC-12, AC-13, AC-15 | completed | Review cycle 1: FND-34 |
+| `apps/server/src/mrp/rest/controllers/tests/mrp-controller-test-helpers.ts` | Modify | T4 | FR-06, AC-12 | completed | Review cycle 1: FND-34 |
+| `apps/server/src/mrp/rest/controllers/tests/list-accompaniment-types.controller.test.ts` | Modify | T4 | FR-06, AC-12 | completed | Review cycle 1: FND-34 |
+| `apps/server/src/mrp/rest/controllers/tests/create-accompaniment-type.controller.test.ts` | Modify | T4 | FR-06, AC-12 | completed | Review cycle 1: FND-34 |
+| `apps/server/src/mrp/rest/controllers/tests/remove-product.controller.test.ts` | Modify | T4 | FR-06, AC-12 | completed | Review cycle 1: FND-34 |
 | `apps/server/src/pdv/fixtures/pdv-module-fixture.ts` | Modify | T4 | FR-06, AC-12 | completed | none |
-| `apps/server/src/pdv/rest/controllers/tests/list-orders.controller.test.ts` | Modify | T4 | FR-06, AC-12, AC-15 | completed | none |
+| `apps/server/src/pdv/rest/controllers/tests/list-orders.controller.test.ts` | Modify | T4 | FR-06, AC-12, AC-15 | completed | Review cycle 1: FND-34 |
+| `apps/server/src/pdv/rest/controllers/tests/pdv-controller-test-helpers.ts` | Create | T4 | FR-06, AC-12 | completed | Review cycle 1: FND-34 |
+| `apps/server/src/pdv/rest/controllers/tests/list-sales-channels.controller.test.ts` | Modify | T4 | FR-06, AC-12 | completed | Review cycle 1: FND-34 |
+| `apps/server/src/pdv/rest/controllers/tests/create-sales-channel.controller.test.ts` | Modify | T4 | FR-06, AC-12 | completed | Review cycle 1: FND-34 |
+| `apps/server/src/pdv/rest/controllers/tests/delete-sales-channel.controller.test.ts` | Modify | T4 | FR-06, AC-12 | completed | Review cycle 1: FND-34 |
+| `apps/server/src/pdv/rest/controllers/tests/list-combos.controller.test.ts` | Modify | T4 | FR-06, AC-12 | completed | Review cycle 1: FND-34 |
 | `apps/server/src/analytics/fixtures/analytics-module-fixture.ts` | Modify | T4 | FR-06, AC-32 | completed | none |
 | `apps/server/src/analytics/rest/controllers/tests/get-sales-analytics.controller.test.ts` | Modify | T4 | FR-06, AC-32 | completed | Revision 3 (Q38): reopened for the Dashboard block |
 | `apps/server/src/analytics/decorators/analytics-controller.ts` | Modify | T4 | FR-06, AC-32 | completed | Revision 3 (Q38): Dashboard block delivered and checked |
@@ -185,9 +194,9 @@ unassigned or a kebab-case <responsibility>-builder name. -->
 | `apps/web/src/ui/billing/widgets/pages/subscription-page/tests/subscription-page.test.tsx` | Create | T6 | FR-09, AC-19, AC-20, AC-21, AC-22 | completed | Revision 3 (Q39): copy assertions follow the new actions |
 | `apps/web/src/ui/billing/widgets/pages/subscription-page/tests/use-subscription-page.test.ts` | Create | T6 | FR-09, AC-20, AC-22 | completed | none |
 | `apps/web/src/ui/billing/widgets/pages/blocked-module-page/index.tsx` | Create | T6 | FR-11, FR-12, AC-22, AC-28, AC-29 | completed | none |
-| `apps/web/src/ui/billing/widgets/pages/blocked-module-page/use-blocked-module-page.ts` | Create | T6 | FR-11, AC-22, AC-28, AC-32 | completed | Revision 3 (Q38): reopened for the Dashboard block |
+| `apps/web/src/ui/billing/widgets/pages/blocked-module-page/use-blocked-module-page.ts` | Create | T6 | FR-11, AC-22, AC-28, AC-32 | completed | Revision 3 (Q38): reopened for the Dashboard block; review cycle 1: FND-35 |
 | `apps/web/src/ui/billing/widgets/pages/blocked-module-page/tests/blocked-module-page.test.tsx` | Create | T6 | FR-11, AC-22, AC-28, AC-32 | completed | Revision 3 (Q38): reopened for the Dashboard block |
-| `apps/web/src/ui/billing/widgets/pages/blocked-module-page/tests/use-blocked-module-page.test.ts` | Create | T6 | FR-11, AC-22, AC-28, AC-32 | completed | Revision 3 (Q38): reopened for the Dashboard block |
+| `apps/web/src/ui/billing/widgets/pages/blocked-module-page/tests/use-blocked-module-page.test.ts` | Create | T6 | FR-11, AC-22, AC-28, AC-32 | completed | Revision 3 (Q38): reopened for the Dashboard block; review cycle 1: FND-35 |
 | `apps/web/src/ui/billing/widgets/components/trial-banner/index.tsx` | Create | T7 | FR-10, FR-12, AC-23, AC-24, AC-25, AC-29 | completed | none |
 | `apps/web/src/ui/billing/widgets/components/trial-banner/use-trial-banner.ts` | Create | T7 | FR-10, AC-23, AC-24 | completed | none |
 | `apps/web/src/ui/billing/widgets/components/trial-banner/tests/trial-banner.test.tsx` | Create | T7 | FR-10, AC-24 | completed | none |
@@ -237,7 +246,8 @@ unassigned or a kebab-case <responsibility>-builder name. -->
 | `documentation/prds/billing.md` | Modify | T9 | FR-04, FR-06, FR-11, AC-08, AC-32 | completed | Revision 3 (Q38): Dashboard exception removed, inspected |
 | `documentation/prds/analytics.md` | Modify | T9 | FR-06, FR-11, AC-32 | completed | Revision 3 (Q38): inspected |
 | `documentation/prds/identity.md` | Modify | T9 | FR-03, AC-05 | completed | none |
-| `documentation/infrastructure.md` | Modify | T9 | FR-04, AC-10 | completed | none |
+| `documentation/infrastructure.md` | Modify | T9 | FR-04, AC-10 | completed | Review cycle 1: FND-39 |
+| `documentation/github-flow.md` | Modify | T9 | FR-04, AC-10 | completed | Review cycle 1: FND-39 |
 | `documentation/features/billing/scoops-completo-trial-access/spec.md` | Create | T9 | FR-01, AC-01 | completed | none |
 
 ## Criteria without a contracted path

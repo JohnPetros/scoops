@@ -147,10 +147,10 @@ cross-module flow. It also adds server-side authorization and several role-speci
 | AC-09 | FR-04 | Recreated account cannot retry | A deleted account whose email used a trial | The same email confirms a new shop | The new shop starts `blocked` | Start-trial use-case test (eligibility outlives the account) |
 | AC-10 | FR-04 | Only the keyed hash is stored | The trial-eligibility table | Inspected after a trial starts | It holds `email_hash` (HMAC-SHA-256 hex under `SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET`) and no plaintext email | `start-trial-job.test.ts` database assertion against a known HMAC vector under the CI secret |
 | AC-11 | FR-05 | Access is computed when read | Subscriptions `trial` before its end, `trial` at its end, `blocked`, and none | Access is evaluated | Levels and statuses are `full`/`trial`, `restricted`/`blocked`, `restricted`/`blocked` and `restricted`/`pending` | `get-billing-access-use-case.test.ts`; `get-subscription-summary-use-case.test.ts`, with explicit cases just before, exactly at and after `trialEndsAt` |
-| AC-12 | FR-06 | MRP and PDV refuse a blocked shop | A Manager and an Operator of a blocked shop, with valid sessions | They call MRP and PDV routes | Each answers 402 with the standard error body, and no data changes | `list-products.controller.test.ts`; `list-orders.controller.test.ts` |
+| AC-12 | FR-06 | MRP and PDV refuse a blocked shop | A Manager and an Operator of a blocked shop, with valid sessions | They call MRP and PDV routes | Each answers 402 with the standard error body, and no data changes | The blocked-shop case of each owning controller's test file: `list-products`, `list-accompaniment-types`, `create-accompaniment-type` and `remove-product` (MRP) and `list-orders`, `list-sales-channels`, `create-sales-channel`, `delete-sales-channel` and `list-combos` (PDV) controller tests |
 | AC-13 | FR-06 | Open sessions lose access | A session opened while the trial was valid | The clock passes `trialEndsAt` and the same session calls an MRP route | 402 | `list-products.controller.test.ts` with a controlled clock |
 | AC-14 | FR-06 | Exempt surfaces stay open | A blocked shop | The Manager calls `/subscriptions/current` and `/subscriptions/access` | None answers 402. Account, users, shop-settings and notifications routes carry no `RequiresBillingAccess` metadata, so the guard passes them by construction | Billing controller tests |
-| AC-15 | FR-06 | A pending shop is blocked | A shop with no subscription | It calls an MRP or PDV route | 402 | `list-products.controller.test.ts`; `list-orders.controller.test.ts` |
+| AC-15 | FR-06 | A pending shop is blocked | A shop with no subscription | It calls an MRP or PDV route | 402 | `list-products.controller.test.ts`; `list-orders.controller.test.ts` (each route's own test file holds its blocked-shop case, AC-12) |
 | AC-16 | FR-07 | Search hides operational records | A blocked shop with matching products, orders, channels and discounts | A Manager searches | Those four result groups are empty; users and page shortcuts remain | `search-global-use-case.test.ts`; search-global controller test |
 | AC-17 | FR-08 | Access endpoint is minimal and scoped | Two shops in different states | Each shop's Operator and Manager calls `/subscriptions/access` | Each gets only its own `{ level, status }`, with no price or dates | Billing controller test |
 | AC-18 | FR-08 | Current subscription is Manager-only and scoped | Two shops | A Manager and an Operator call `/subscriptions/current` | The Manager gets only their shop's summary; the Operator gets 403 through `ProfilesGuard` | Billing controller test |
@@ -669,8 +669,17 @@ replaced, at the same dimensions, with captures of `/orders/$orderId` from the s
 | `apps/server/src/pdv/decorators/sales-channels-controller.ts` | Modify | FR-06, AC-12 | Gate PDV |
 | `apps/server/src/mrp/fixtures/mrp-module-fixture.ts` | Modify | FR-06, AC-12 | Billing module after Identity, trial seed |
 | `apps/server/src/mrp/rest/controllers/tests/list-products.controller.test.ts` | Modify | FR-06, AC-12, AC-13, AC-15 | 402 for blocked, expired, open-session and pending shops |
+| `apps/server/src/mrp/rest/controllers/tests/mrp-controller-test-helpers.ts` | Modify | FR-06, AC-12 | Shared `expectPaymentRequired` for the 402 body |
+| `apps/server/src/mrp/rest/controllers/tests/list-accompaniment-types.controller.test.ts` | Modify | FR-06, AC-12 | 402 for a blocked shop on its own route |
+| `apps/server/src/mrp/rest/controllers/tests/create-accompaniment-type.controller.test.ts` | Modify | FR-06, AC-12 | 402 for a blocked shop, nothing created |
+| `apps/server/src/mrp/rest/controllers/tests/remove-product.controller.test.ts` | Modify | FR-06, AC-12 | 402 for a blocked shop, product kept |
 | `apps/server/src/pdv/fixtures/pdv-module-fixture.ts` | Modify | FR-06, AC-12 | Billing module after Identity, trial seed |
 | `apps/server/src/pdv/rest/controllers/tests/list-orders.controller.test.ts` | Modify | FR-06, AC-12, AC-15 | 402 for blocked and pending shops |
+| `apps/server/src/pdv/rest/controllers/tests/pdv-controller-test-helpers.ts` | Create | FR-06, AC-12 | Shared `expectPaymentRequired` for the 402 body |
+| `apps/server/src/pdv/rest/controllers/tests/list-sales-channels.controller.test.ts` | Modify | FR-06, AC-12 | 402 for a blocked shop on its own route |
+| `apps/server/src/pdv/rest/controllers/tests/create-sales-channel.controller.test.ts` | Modify | FR-06, AC-12 | 402 for a blocked shop, nothing created |
+| `apps/server/src/pdv/rest/controllers/tests/delete-sales-channel.controller.test.ts` | Modify | FR-06, AC-12 | 402 for a blocked shop, channel kept |
+| `apps/server/src/pdv/rest/controllers/tests/list-combos.controller.test.ts` | Modify | FR-06, AC-12 | 402 on `GET /discounts` for a blocked shop |
 | `apps/server/src/analytics/fixtures/analytics-module-fixture.ts` | Modify | FR-06, AC-32 | Billing module after Identity, trial seed |
 | `apps/server/src/analytics/rest/controllers/tests/get-sales-analytics.controller.test.ts` | Modify | FR-06, AC-32 | Both dashboard routes over HTTP: the two existing 200 cases for a missing and a blocked subscription become 402 and are renamed; 402 for pending and expired; 200 in trial; Operators keep 403 |
 | `apps/server/src/analytics/decorators/analytics-controller.ts` | Modify | FR-06, AC-32 | Apply `RequiresBillingAccess()` |
@@ -773,7 +782,8 @@ replaced, at the same dimensions, with captures of `/orders/$orderId` from the s
 | `documentation/prds/billing.md` | Modify | FR-04, FR-06, FR-11, AC-08, AC-32 | PRQ-05 `Blocked` meaning (Q21); the Dashboard is blocked like the other modules (Q38) |
 | `documentation/prds/analytics.md` | Modify | FR-06, FR-11, AC-32 | Dashboard access follows Billing access (Q38) |
 | `documentation/prds/identity.md` | Modify | FR-03, AC-05 | Registration creates no Billing record (Q20) |
-| `documentation/infrastructure.md` | Modify | FR-04, AC-10 | Add the hash secret to the Coolify app-secret list |
+| `documentation/infrastructure.md` | Modify | FR-04, AC-10 | Add the hash secret to the Coolify app-secret list, with its pre-merge and pre-release requirement and the no-rotation rule |
+| `documentation/github-flow.md` | Modify | FR-04, AC-10 | A required server secret exists in Coolify before the PR merges into `main` |
 | `documentation/features/billing/scoops-completo-trial-access/spec.md` | Create | FR-01, AC-01 | This Contract |
 
 ### Cross-layer flow and decisions
@@ -810,7 +820,7 @@ Web route beforeLoad → requireModuleAccessMiddleware → /blocked-module;   ax
 | AC-09 | `start-trial-use-case.test.ts` | An existing hash from an earlier shop blocks a new shop | evaluation.md |
 | AC-10 | `start-trial-job.test.ts` (real provider, CI secret) | The stored `email_hash` equals a known HMAC-SHA-256 vector for the normalized email and differs from its bare SHA-256; no plaintext email in the row | evaluation.md |
 | AC-11 | `get-billing-access-use-case.test.ts`; `get-subscription-summary-use-case.test.ts` | Every row of the FR-05 table, with explicit cases 1 ms before, exactly at and 1 ms after `trialEndsAt` (the comparison lives in `BillingAccessStrategy`, which mutation testing does not cover) | evaluation.md |
-| AC-12–AC-15 | `list-products.controller.test.ts`, `list-orders.controller.test.ts` (MRP and PDV fixtures with `BillingModule`); Billing controller tests for exempt routes | 402 for MRP and PDV in blocked, pending and expired states; open session after a clock change; exempt routes not 402 | evaluation.md |
+| AC-12–AC-15 | The owning controllers' test files named in AC-12, with `list-products.controller.test.ts` and `list-orders.controller.test.ts` for the pending, expired and open-session cases (MRP and PDV fixtures with `BillingModule`); Billing controller tests for exempt routes | 402 for MRP and PDV in blocked, pending and expired states; open session after a clock change; exempt routes not 402 | evaluation.md |
 | AC-32 | `get-sales-analytics.controller.test.ts` (both dashboard routes over HTTP through `AnalyticsModuleFixture` with `BillingModule`); Playwright `dashboard.page.test.ts` and `blocked-module.page.test.ts`; MV-03 | 402 on both analytics routes for blocked, pending and expired shops and 200 in trial; `/dashboard` lands on `/blocked-module?module=analytics`; the Operator redirect still comes first | evaluation.md |
 | AC-16 | `search-global-use-case.test.ts`; `search-global.controller.test.ts` | Empty operational groups when blocked; users and pages kept | evaluation.md |
 | AC-17, AC-18 | `get-billing-access.controller.test.ts`; `get-current-subscription.controller.test.ts` | Own-shop payloads only; Operator 403 and anonymous 401 on `/current`; no price on `/access` | evaluation.md |
