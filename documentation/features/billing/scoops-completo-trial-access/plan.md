@@ -3,7 +3,7 @@ title: Scoops Completo trial and access control — plan
 spec: ./spec.md
 spec_revision: 3
 evaluation: ./evaluation.md
-status: in_progress
+status: completed
 updated_at: 2026-12-06
 ---
 

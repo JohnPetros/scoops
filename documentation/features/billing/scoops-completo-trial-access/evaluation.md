@@ -3,7 +3,7 @@ feature: "billing/scoops-completo-trial-access"
 spec: ./spec.md
 spec_revision: 3
 plan: ./plan.md
-status: ready
+status: completed
 updated_at: 2026-12-06
 ---
 
@@ -202,6 +202,10 @@ Closure preflight: the integrated candidate was compared with the Spec; `check:s
 
 | ID | Workflow | Head SHA | Result | Run |
 | --- | --- | --- | --- | --- |
+| CI-01 | Core CI (code, architecture, types, tests and coverage, complexity, mutation target branch 1–4, mutation PR 1–4, mutation score) | `d7ec705ea6b16a3121bdc283bd7489bddd63da34` | SUCCESS (40 of 40 checks on the head). Core changed lines 80% and branches 70% floors, and the hybrid mutation gate, passed | https://github.com/JohnPetros/scoops/actions/runs/47717142589 |
+| CI-02 | Server CI (code, architecture, types, controller tests, job tests, build, complexity, coverage) | `d7ec705ea6b16a3121bdc283bd7489bddd63da34` | SUCCESS (40 of 40 checks on the head). Server coverage and changed-line floors passed | https://github.com/JohnPetros/scoops/actions/runs/47717142594 |
+| CI-03 | Validation CI (code, architecture, types, complexity) | `d7ec705ea6b16a3121bdc283bd7489bddd63da34` | SUCCESS (40 of 40 checks on the head). passed | https://github.com/JohnPetros/scoops/actions/runs/47717142633 |
+| CI-04 | Web CI (code, architecture, types, widget tests, route tests 1–4, build, complexity) | `d7ec705ea6b16a3121bdc283bd7489bddd63da34` | SUCCESS (40 of 40 checks on the head). Web coverage and changed-line floors passed | https://github.com/JohnPetros/scoops/actions/runs/47717142559 |
 
 ## Continuation handoff
 
@@ -211,7 +215,7 @@ Closure preflight: the integrated candidate was compared with the Spec; `check:s
 - **Unfinished criteria:** none
 - **Blockers and stale evidence:** no blocking finding. Before merge the owner must add `SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET` to Coolify staging and production and to `apps/server/.env.local`, and meet the release condition of Q33. EV-03, EV-18, EV-20, EV-24 and EV-29 are superseded
 - **Latest checkers:** EV-48 to EV-52
-- **Next useful action:** run `conclude-spec`: commit the corrections, update PR 88, pass the final-head CI, then reply to and resolve the six review threads
+- **Next useful action:** none for the delivery. The closure commit is the final head; its checks are reported from GitHub. Later review comments go through `resolve-pr-feedback`
 
 ## History
 
@@ -224,3 +228,4 @@ Closure preflight: the integrated candidate was compared with the Spec; `check:s
 | 2026-12-06 | Revision 3 (Q38 to Q41): the Dashboard is blocked like MRP and PDV. PRDs, Spec, Plan and code updated; EV-41 to EV-47, MV-03 rerun and FND-33 recorded; Implementation Reviewer findings closed. |
 | 2026-12-06 | Review cycle 1 on PR 88 (head `78d74b94`, CI 40 of 40 passing): six reviewer comments classified. FND-34, FND-35, FND-37, FND-38 and FND-39 are implementation or evidence corrections; FND-36 is explanation only (the user kept the Spec decision). Evaluation and Plan reopened; `implement-spec` resumed, then `conclude-spec`. |
 | 2026-12-06 | Review cycle 1 corrected and reviewed (EV-48 to EV-53, no reviewer findings); Evaluation `ready` for `conclude-spec`. |
+| 2026-12-06 | Implementation candidate `d7ec705e` passed all 40 PR checks (CI-01 to CI-04). Evaluation, Plan and Spec set to `completed`. |

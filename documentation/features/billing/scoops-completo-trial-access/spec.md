@@ -1,6 +1,6 @@
 ---
 title: Scoops Completo trial and access control
-status: in_progress
+status: completed
 revision: 3
 source:
   type: issue
@@ -15,6 +15,8 @@ last_updated_at: 2026-12-06
 ---
 
 # Scoops Completo trial and access control
+
+**Outcome:** delivered in [PR 88](https://github.com/JohnPetros/scoops/pull/88) for issue #84. A new shop gets one 14-day trial from the first Manager's confirmation, access is evaluated on every MRP, PDV and Dashboard request, and a blocked shop sees the blocked-module and Subscription pages. Billing PRQ-01, 02, 05, 15 and 17 are partially delivered, as the coverage table states. The release condition (Q33) and the hash secret requirement still apply before deploy. Evidence, findings and the PR CI gate are in [evaluation.md](./evaluation.md).
 
 ## 1. Context and scope
 
