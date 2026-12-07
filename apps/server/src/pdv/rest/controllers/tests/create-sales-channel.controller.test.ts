@@ -2,14 +2,16 @@ import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import type { BetterAuthFixture } from '@/identity/fixtures/better-auth-fixture'
-import type { PdvModuleFixture } from '@/pdv/fixtures/pdv-module-fixture'
 import {
+  PdvModuleFixture,
   foreignManagerRequestAuthorization,
   managerRequestAuthorization,
   operatorRequestAuthorization,
   preparePdvFixture,
   resetPdvFixture,
 } from '@/pdv/fixtures/pdv-module-fixture'
+
+import { expectPaymentRequired } from './pdv-controller-test-helpers'
 
 describe('Create Sales Channel Controller [POST /sales-channels]', () => {
   let fixture: PdvModuleFixture
@@ -83,5 +85,18 @@ describe('Create Sales Channel Controller [POST /sales-channels]', () => {
       .set('Cookie', foreignManagerRequestAuthorization())
       .send({ name: 'Marketplace A', percentage: 2.5, status: 'active' })
     expect(foreign.status).toBe(201)
+  })
+
+  it('rejects a blocked shop without creating the channel', async () => {
+    const { establishmentId } = PdvModuleFixture.accounts
+    await fixture.subscriptions.replace(establishmentId, { status: 'blocked' })
+
+    const response = await request(fixture.app.getHttpServer())
+      .post('/sales-channels')
+      .set('Cookie', managerRequestAuthorization())
+      .send({ name: 'Blocked Channel', percentage: 5 })
+
+    expectPaymentRequired(response, '/sales-channels')
+    await expect(fixture.salesChannels.findMany(establishmentId)).resolves.toEqual([])
   })
 })

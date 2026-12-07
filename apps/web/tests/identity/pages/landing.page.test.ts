@@ -3,6 +3,10 @@ import { expect, test } from '../../playwright'
 
 const HERO_HEADING = 'Sua sorveteria organizada. Do estoque à venda.'
 const ORDER_PREVIEW = 'Prévia de um pedido no Scoops, com dados ilustrativos'
+const NO_OTHER_FEES =
+  'Sem outras taxas: implantação, usuários adicionais e cancelamento custam R$ 0.'
+const PLAN_QUESTION = 'O que está incluído nos R$ 99,90/mês?'
+const WITHDRAWN_OFFER = /fiscal|79,90/i
 
 // Browser integration with mocked transport. This static public route has no
 // data lifecycle, mutations or protected-access boundary; those belong to the
@@ -311,9 +315,11 @@ test.describe('LandingPage', () => {
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: 900 })
       await pricing.scrollIntoViewIfNeeded()
-      await expect(pricing.getByText('R$ 79,90', { exact: true })).toBeVisible()
+      await expect(pricing.getByText('R$ 99,90', { exact: true })).toBeVisible()
       await expect(pricing.getByText('/mês', { exact: true })).toBeVisible()
       await expect(pricing.getByText('Impostos inclusos', { exact: true })).toBeVisible()
+      await expect(pricing.getByText(NO_OTHER_FEES, { exact: true })).toBeVisible()
+      await expect(pricing).not.toContainText(WITHDRAWN_OFFER)
       await expect(
         pricing.getByText('Todos os recursos em um único plano', { exact: true }),
       ).toBeVisible()
@@ -336,6 +342,8 @@ test.describe('LandingPage', () => {
     })
     await expect(trial).toHaveAttribute('href', ROUTES.onboarding)
     await trial.focus()
+    await expect(trial).toBeFocused()
+    await expect(trial).toHaveCSS('outline-style', 'solid')
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(ROUTES.onboarding)
     await expect(page.getByRole('heading', { name: 'Crie sua sorveteria' })).toBeVisible()
@@ -472,7 +480,7 @@ test.describe('LandingFAQ', () => {
     await expect(questions.first()).toHaveAttribute('aria-expanded', 'true')
     for (const [name, copy] of [
       ['Preciso de cartão para testar?', /14 dias/],
-      ['O que está incluído nos R$ 79,90/mês?', /impostos inclusos/i],
+      [PLAN_QUESTION, /impostos inclusos/i],
       ['Posso cadastrar toda a minha equipe?', /Gerente e Operador/],
       ['Como estoque, produção e vendas se conectam?', /produção/],
     ] as const) {
@@ -502,16 +510,14 @@ test.describe('LandingFAQ', () => {
     const faq = page.getByRole('region', { name: 'Antes de começar, tire suas dúvidas.' })
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 })
-      const plan = faq.getByRole('button', {
-        name: 'O que está incluído nos R$ 79,90/mês?',
-        exact: true,
-      })
+      const plan = faq.getByRole('button', { name: PLAN_QUESTION, exact: true })
       await plan.click()
-      const answer = faq.getByRole('region', {
-        name: 'O que está incluído nos R$ 79,90/mês?',
-      })
-      await expect(answer).toContainText('79,90')
+      const answer = faq.getByRole('region', { name: PLAN_QUESTION })
+      await expect(answer).toContainText('R$ 99,90 por mês')
+      await expect(answer).toContainText('impostos inclusos')
       await expect(answer).toContainText(/ilimitad/)
+      await expect(answer.getByText(NO_OTHER_FEES, { exact: true })).toBeVisible()
+      await expect(faq).not.toContainText(WITHDRAWN_OFFER)
       const planBounds = await plan.boundingBox()
       const answerBounds = await answer.boundingBox()
       const nextBounds = await faq

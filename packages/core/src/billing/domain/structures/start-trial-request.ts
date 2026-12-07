@@ -1,4 +1,5 @@
 export type StartTrialRequest = {
   readonly establishmentId: string
-  readonly emailHash: string
+  readonly email: string
+  readonly startedAt: Date
 }

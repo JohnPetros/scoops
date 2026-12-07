@@ -4,6 +4,7 @@ import {
   BadRequestError,
   ConflictError,
   NotFoundError,
+  PaymentRequiredError,
 } from '#shared/domain/errors/index.ts'
 
 type RestResponseProps<Body> = {
@@ -35,6 +36,9 @@ export class RestResponse<Body = unknown> {
 
     if (this.statusCode === HTTP_STATUS_CODE.badRequest)
       throw new BadRequestError(message)
+
+    if (this.statusCode === HTTP_STATUS_CODE.paymentRequired)
+      throw new PaymentRequiredError(message)
 
     throw new AppError(message)
   }

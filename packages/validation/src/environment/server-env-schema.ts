@@ -37,6 +37,7 @@ const serverEnvObjectSchema = z.object({
     ),
   SCOOPS_SERVER_APP_PORT: z.coerce.number().int().positive().default(3336),
   SCOOPS_PDV_PREVIEW_TOKEN_SECRET: z.string().min(32),
+  SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET: z.string().min(32),
   BETTER_AUTH_SECRET: z.string().min(32),
   SCOOPS_SERVER_APP_URL: z.url().default('http://127.0.0.1:3336'),
   SCOOPS_WEB_APP_URL: z.string().url().default('http://127.0.0.1:4000'),

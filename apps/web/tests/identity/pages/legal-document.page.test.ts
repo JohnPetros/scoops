@@ -94,7 +94,7 @@ test.describe('LegalDocumentPage', () => {
     await footer.getByRole('link', { name: 'Termos de uso', exact: true }).click()
     await expect(page).toHaveURL(ROUTES.termsOfUse)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Termos de Uso')
-    await expect(page.getByRole('article')).toContainText(/R\$\s*79,90/)
+    await expect(page.getByRole('article')).toContainText(/R\$\s*99,90/)
     await page
       .getByRole('link', { name: 'Leia também a Política de Privacidade' })
       .click()
@@ -108,6 +108,24 @@ test.describe('LegalDocumentPage', () => {
     await expect(page).toHaveURL(ROUTES.root)
     await footer.getByRole('link', { name: 'Privacidade', exact: true }).click()
     await expect(page).toHaveURL(ROUTES.privacyPolicy)
+  })
+
+  test('quotes the current paid price and revision of the Terms of Use', async ({
+    page,
+  }) => {
+    await page.goto(ROUTES.termsOfUse)
+    await expect(
+      page.getByText('Versão 0.2 — minuta · Atualizado em 4 de dezembro de 2026', {
+        exact: true,
+      }),
+    ).toBeVisible()
+    const planSection = page.getByRole('article').locator('section', {
+      has: page.getByRole('heading', { name: '3. Teste, plano e cobrança', exact: true }),
+    })
+    await expect(planSection).toContainText(
+      'Scoops Completo por R$ 99,90 por mês, com impostos inclusos, sem outras taxas',
+    )
+    await expect(page.getByRole('article')).not.toContainText('79,90')
   })
 
   for (const profile of ['manager', 'operator'] as const) {

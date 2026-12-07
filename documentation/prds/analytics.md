@@ -129,11 +129,12 @@ and PRQ-06.
 
 #### Capabilities
 
-- Analytics is available to an active Manager for the active current establishment regardless of
-  Billing subscription status, including `Blocked`; this read-only Dashboard is an explicit
-  exception to Billing's operational-access block.
-- Analytics must not consult Billing subscription state. An inactive establishment, an Operator, or
-  an establishment mismatch remains unauthorized.
+- Analytics is available to an active Manager for the active current establishment only while
+  Billing grants access. A `Blocked` or pending subscription blocks the Dashboard like any other
+  operational module, and its requests are rejected with HTTP 402.
+- Analytics reads Billing access state only through Billing's access guard and owns no
+  subscription rule. An inactive establishment, an Operator, or an establishment mismatch remains
+  unauthorized.
 - Server authorization and establishment scoping are mandatory; hidden navigation is not an access
   boundary.
 - Period presets are `Today`, `Last 7 days`, `Last 30 days`, and `Last 90 days`.

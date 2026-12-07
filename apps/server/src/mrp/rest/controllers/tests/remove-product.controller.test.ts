@@ -20,6 +20,7 @@ import type { MrpModuleFixture as MrpFixture } from '@/mrp/fixtures/mrp-module-f
 import {
   addGlobalAccompanimentWithRows,
   createProduct,
+  expectPaymentRequired,
   findSalesConfigurationPayloads,
   findSalesConfigurationProductIds,
   foreignManagerRequestAuthorization,
@@ -685,5 +686,20 @@ describe('Remove Product Controller [DELETE /products/:productId]', () => {
         ),
       ).resolves.toHaveLength(1)
     })
+  })
+
+  it('rejects a blocked shop without removing the product', async () => {
+    const { establishmentId } = MrpModuleFixture.accounts
+    const product = await fixture.addProduct(createProduct({ name: 'Preserved Syrup' }))
+    await fixture.subscriptions.replace(establishmentId, { status: 'blocked' })
+
+    const response = await request(fixture.app.getHttpServer())
+      .delete(`/products/${product.id}`)
+      .set('Cookie', managerRequestAuthorization())
+
+    expectPaymentRequired(response, `/products/${product.id}`)
+    await expect(
+      fixture.products.findById(establishmentId, product.id),
+    ).resolves.toMatchObject({ name: 'Preserved Syrup', status: product.status })
   })
 })

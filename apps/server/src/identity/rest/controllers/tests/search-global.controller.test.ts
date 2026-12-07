@@ -1,3 +1,5 @@
+import { SubscriptionFaker } from '@scoops/core/billing/domain/entities/fakers'
+import type { SubscriptionsRepository } from '@scoops/core/billing/interfaces'
 import {
   EstablishmentFaker,
   UserFaker,
@@ -11,6 +13,7 @@ import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PdvGlobalSearchProvider } from '@scoops/core/identity/interfaces'
+import { BILLING_REPOSITORIES } from '@/billing/constants'
 import { IDENTITY_PROVIDERS } from '@/identity/constants'
 import { PDV_REPOSITORIES } from '@/pdv/constants'
 import { MRP_REPOSITORIES } from '@/mrp/constants'
@@ -29,6 +32,7 @@ const foreignManagerId = '82000000-0000-0000-0000-000000000002'
 const managerToken = 'global-search-manager-token'
 const operatorToken = 'global-search-operator-token'
 const foreignManagerToken = 'global-search-foreign-manager-token'
+const TRIAL_DURATION_MS = 14 * 24 * 60 * 60 * 1000
 
 function createOrderSeed(input: {
   establishmentId: string
@@ -198,6 +202,19 @@ describe('Search Global Controller [GET /global-search]', () => {
     orderId = storedOrderPage.items[0]?.id ?? ''
     expect(orderId).not.toBe('')
 
+    const subscriptions = fixture.get<SubscriptionsRepository>(
+      BILLING_REPOSITORIES.subscriptions,
+    )
+    for (const id of [establishmentId, foreignEstablishmentId]) {
+      await subscriptions.add(
+        SubscriptionFaker.fake({
+          establishmentId: id,
+          trialStartedAt: new Date(),
+          trialEndsAt: new Date(Date.now() + TRIAL_DURATION_MS),
+        }),
+      )
+    }
+
     auth.setUser(managerToken, { id: managerId, email: 'search.manager@example.com' })
     auth.setUser(operatorToken, { id: operatorId, email: 'search.operator@example.com' })
     auth.setUser(foreignManagerToken, {
@@ -230,6 +247,48 @@ describe('Search Global Controller [GET /global-search]', () => {
       response.body.users.some((user: { userId: string }) => user.userId === managerId),
     ).toBe(false)
   })
+
+  it.each(['blocked', 'expired', 'pending'] as const)(
+    'hides operational records but keeps users and pages for a %s shop',
+    async (state) => {
+      const subscriptions = fixture.get<SubscriptionsRepository>(
+        BILLING_REPOSITORIES.subscriptions,
+      )
+      if (state === 'blocked') {
+        await subscriptions.replace(establishmentId, { status: 'blocked' })
+      }
+      if (state === 'expired') {
+        await subscriptions.replace(establishmentId, {
+          trialEndsAt: new Date(Date.now() - 1),
+        })
+      }
+      if (state === 'pending') await subscriptions.removeAll()
+      const managerCookie = `scoops.session_token=${managerToken}`
+
+      const matching = await request(fixture.app.getHttpServer())
+        .get('/global-search?q=matching')
+        .set('Cookie', managerCookie)
+      const historic = await request(fixture.app.getHttpServer())
+        .get('/global-search?q=Historic')
+        .set('Cookie', managerCookie)
+      const pages = await request(fixture.app.getHttpServer())
+        .get('/global-search?q=Produtos')
+        .set('Cookie', managerCookie)
+
+      expect(matching.status).toBe(200)
+      expect(matching.body).toMatchObject({
+        products: [],
+        orders: [],
+        salesChannels: [],
+        discounts: [],
+        users: [{ kind: 'user', userId: colleagueId, label: 'Matching Colleague' }],
+      })
+      expect(historic.body.orders).toEqual([])
+      expect(pages.body.pages).toEqual([
+        { kind: 'page', pageKey: 'products', label: 'Produtos' },
+      ])
+    },
+  )
 
   it('limits Operator results to scoped orders and matches sequence numbers with or without #', async () => {
     const operatorCookie = `scoops.session_token=${operatorToken}`

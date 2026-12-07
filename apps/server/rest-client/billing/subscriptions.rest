@@ -1,0 +1,12 @@
+@baseUrl = http://localhost:3336
+@sessionCookie = scoops.session_token=<token>
+
+### Get the current shop's access level and status (any profile)
+GET {{baseUrl}}/subscriptions/access
+Accept: application/json
+Cookie: {{sessionCookie}}
+
+### Get the current shop's subscription summary (Manager only)
+GET {{baseUrl}}/subscriptions/current
+Accept: application/json
+Cookie: {{sessionCookie}}

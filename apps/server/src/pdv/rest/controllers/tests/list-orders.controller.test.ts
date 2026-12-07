@@ -11,6 +11,8 @@ import {
   resetPdvFixture,
 } from '@/pdv/fixtures/pdv-module-fixture'
 
+import { expectPaymentRequired } from './pdv-controller-test-helpers'
+
 describe('List Orders Controller [GET /orders]', () => {
   let fixture: PdvModuleFixture
   let auth: BetterAuthFixture
@@ -181,6 +183,50 @@ describe('List Orders Controller [GET /orders]', () => {
     expect(anonymous.status).toBe(401)
     expect(foreign.status).toBe(200)
     expect(foreign.body.items).toEqual([])
+  })
+
+  it('rejects the orders list of a blocked shop and keeps its orders', async () => {
+    const { establishmentId } = PdvModuleFixture.accounts
+    const { order } = await fixture.registerPortionOrder({
+      authorization: managerRequestAuthorization(),
+      productName: 'Preserved Snapshot',
+      idempotencyKey: '55000000-0000-4000-8000-000000000121',
+    })
+    await fixture.subscriptions.replace(establishmentId, { status: 'blocked' })
+    const server = fixture.app.getHttpServer()
+
+    for (const cookie of [
+      managerRequestAuthorization(),
+      operatorRequestAuthorization(),
+    ]) {
+      const response = await request(server).get('/orders').set('Cookie', cookie)
+
+      expectPaymentRequired(response, '/orders')
+    }
+
+    const foreign = await request(server)
+      .get('/orders')
+      .set('Cookie', foreignManagerRequestAuthorization())
+
+    await expect(
+      fixture.orders.findById(establishmentId, order.id),
+    ).resolves.toMatchObject({ status: 'registered' })
+    expect(foreign.status).toBe(200)
+  })
+
+  it('rejects a shop whose trial is still being prepared', async () => {
+    await fixture.subscriptions.removeAll()
+
+    for (const cookie of [
+      managerRequestAuthorization(),
+      operatorRequestAuthorization(),
+    ]) {
+      const response = await request(fixture.app.getHttpServer())
+        .get('/orders')
+        .set('Cookie', cookie)
+
+      expectPaymentRequired(response, '/orders')
+    }
   })
 })
 

@@ -3,6 +3,7 @@ import { ScheduleModule } from '@nestjs/schedule'
 import { serverEnvSchema } from '@scoops/validation'
 
 import { BillingModule } from '@/billing/billing.module'
+import { StartTrialJob } from '@/billing/messaging/inngest/jobs'
 import { CommunicationModule } from '@/communication/communication.module'
 import { CreateInProductNotificationsJob } from '@/communication/messaging/inngest/jobs'
 import { IdentityModule } from '@/identity/identity.module'
@@ -45,6 +46,7 @@ serverEnvSchema.shape.SCOOPS_SERVER_APP_MODE.parse(process.env.SCOOPS_SERVER_APP
         CreateInProductNotificationsJob,
         ExpireIceCreamShopOnboardingsJob,
         RevalidateCombosForProductJob,
+        StartTrialJob,
       ],
     }),
   ],

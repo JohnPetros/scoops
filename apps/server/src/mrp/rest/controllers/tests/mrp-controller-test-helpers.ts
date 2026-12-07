@@ -1,5 +1,6 @@
 import { eq, sql } from 'drizzle-orm'
 import request from 'supertest'
+import { expect } from 'vitest'
 import { ProductSalesConfigurationChangedEvent } from '@scoops/core/mrp/domain/events'
 import type {
   AccompanimentType,
@@ -310,4 +311,15 @@ export async function registerPortionThroughRest(
   )
   if (!product) throw new Error('The registered Portion was not persisted.')
   return product
+}
+
+export function expectPaymentRequired(response: request.Response, path: string) {
+  expect(response.status).toBe(402)
+  expect(response.body).toEqual({
+    statusCode: 402,
+    title: 'Pagamento Necessário',
+    message: expect.any(String),
+    timestamp: expect.any(String),
+    path,
+  })
 }

@@ -37,7 +37,9 @@ import {
   BillingPlanCode,
   SubscriptionStatus,
 } from '@scoops/core/billing/domain/structures'
-import { BillingSeeder } from '@/billing/database/billing-seeder'
+import type { TrialEmailHashProvider } from '@scoops/core/billing/interfaces'
+import { BILLING_PROVIDERS } from '@/billing/constants'
+import { BillingSeeder, type BillingSeed } from '@/billing/database/billing-seeder'
 import { IDENTITY_PROVIDERS } from '@/identity/constants'
 import type { BetterAuthInstance } from '@/identity/provision/auth'
 import { IdentitySeeder } from '@/identity/database/identity-seeder'
@@ -49,6 +51,7 @@ import { parseSeedEnv } from '@/shared/database/seed-env'
 import { PDV_REPOSITORIES } from '@/pdv/constants'
 
 const SEED_ESTABLISHMENT_ID = '00000000-0000-4000-8000-000000000001'
+const SEED_BLOCKED_ESTABLISHMENT_ID = '00000000-0000-4000-8000-000000000002'
 const SEED_TIMESTAMP = new Date('2026-01-01T00:00:00.000Z')
 const SEED_PASSWORD = '12345678'
 const SEED_USERS = {
@@ -64,7 +67,39 @@ const SEED_USERS = {
     name: 'Scoops Operator',
     profile: UserProfile.Operator,
   },
+  blockedManager: {
+    id: '9a0c4c1e-5d0a-4b7e-9d2f-1f6a3c8b2e41',
+    email: 'manager.blocked@scoops.com',
+    name: 'Scoops Blocked Manager',
+    profile: UserProfile.Manager,
+  },
+  blockedOperator: {
+    id: 'c3f7a9d2-2b6e-4f18-8a54-7e0d1b9c6a35',
+    email: 'operator.blocked@scoops.com',
+    name: 'Scoops Blocked Operator',
+    profile: UserProfile.Operator,
+  },
 } as const
+
+const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000
+const SEED_TRIAL_DURATION_IN_DAYS = 14
+
+// Trial ages are relative to the moment of seeding, so the first shop always has
+// four days left and the second one always ended six days ago.
+const SEED_TRIALS = [
+  {
+    establishmentId: SEED_ESTABLISHMENT_ID,
+    firstManagerEmail: SEED_USERS.manager.email,
+    status: SubscriptionStatus.Trial,
+    startedDaysAgo: 10,
+  },
+  {
+    establishmentId: SEED_BLOCKED_ESTABLISHMENT_ID,
+    firstManagerEmail: SEED_USERS.blockedManager.email,
+    status: SubscriptionStatus.Blocked,
+    startedDaysAgo: 20,
+  },
+] as const
 
 const SEED_NOTIFICATION_TEMPLATES = [
   {
@@ -776,6 +811,36 @@ async function buildSeedOrders(
   }).flat()
 }
 
+function buildSeedBilling(trialEmailHashProvider: TrialEmailHashProvider): BillingSeed {
+  const now = Date.now()
+  const trials = SEED_TRIALS.map((trial) => {
+    const startedAt = new Date(now - trial.startedDaysAgo * DAY_IN_MILLISECONDS)
+    const endsAt = new Date(
+      startedAt.getTime() + SEED_TRIAL_DURATION_IN_DAYS * DAY_IN_MILLISECONDS,
+    )
+
+    return { ...trial, startedAt, endsAt }
+  })
+
+  return {
+    subscriptions: trials.map(({ establishmentId, status, startedAt, endsAt }) => ({
+      establishmentId,
+      planCode: BillingPlanCode.Complete,
+      status,
+      trialStartedAt: startedAt,
+      trialEndsAt: endsAt,
+    })),
+    trialEligibilities: trials.map(
+      ({ establishmentId, firstManagerEmail, startedAt, endsAt }) => ({
+        establishmentId,
+        emailHash: trialEmailHashProvider.hash(firstManagerEmail),
+        startedAt,
+        endsAt,
+      }),
+    ),
+  }
+}
+
 async function seedDatabase() {
   let app: INestApplicationContext | undefined
 
@@ -807,6 +872,14 @@ async function seedDatabase() {
           createdAt: SEED_TIMESTAMP,
           updatedAt: SEED_TIMESTAMP,
         },
+        {
+          id: SEED_BLOCKED_ESTABLISHMENT_ID,
+          name: 'Scoops Blocked Establishment',
+          status: EstablishmentStatus.Active,
+          timeZone: 'America/Sao_Paulo',
+          createdAt: SEED_TIMESTAMP,
+          updatedAt: SEED_TIMESTAMP,
+        },
       ],
       users: [
         {
@@ -829,18 +902,19 @@ async function seedDatabase() {
           createdAt: SEED_TIMESTAMP,
           updatedAt: SEED_TIMESTAMP,
         },
+        ...[SEED_USERS.blockedManager, SEED_USERS.blockedOperator].map((user) => ({
+          ...user,
+          establishmentId: SEED_BLOCKED_ESTABLISHMENT_ID,
+          status: UserStatus.Active,
+          createdAt: SEED_TIMESTAMP,
+          updatedAt: SEED_TIMESTAMP,
+        })),
       ],
       registrationAttempts: [],
     })
-    await billingSeeder.run({
-      subscriptions: [
-        {
-          establishmentId: SEED_ESTABLISHMENT_ID,
-          planCode: BillingPlanCode.Complete,
-          status: SubscriptionStatus.Active,
-        },
-      ],
-    })
+    await billingSeeder.run(
+      buildSeedBilling(app.get<TrialEmailHashProvider>(BILLING_PROVIDERS.trialEmailHash)),
+    )
     await communicationSeeder.run({ notifications: SEED_NOTIFICATIONS })
     await verifySeedUsers(auth)
     await mrpSeeder.run({

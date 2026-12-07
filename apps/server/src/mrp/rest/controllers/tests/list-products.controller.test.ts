@@ -1,11 +1,13 @@
 import request from 'supertest'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { BetterAuthFixture } from '@/identity/fixtures/better-auth-fixture'
-import type { MrpModuleFixture } from '@/mrp/fixtures/mrp-module-fixture'
+import { MrpModuleFixture } from '@/mrp/fixtures/mrp-module-fixture'
+import { DatetimeProvider } from '@/shared/provision/datetime/datetime-provider'
 
 import {
   createProduct,
+  expectPaymentRequired,
   foreignManagerRequestAuthorization,
   managerRequestAuthorization,
   operatorRequestAuthorization,
@@ -93,5 +95,66 @@ describe('List Products Controller [GET /products]', () => {
         (item: { product: { id: string } }) => item.product.id,
       ),
     ).toEqual([foreignUsed.id])
+  })
+
+  it('rejects the products list of a blocked shop and keeps other shops open', async () => {
+    const { establishmentId } = MrpModuleFixture.accounts
+    await fixture.subscriptions.replace(establishmentId, { status: 'blocked' })
+    const server = fixture.app.getHttpServer()
+
+    for (const cookie of [
+      managerRequestAuthorization(),
+      operatorRequestAuthorization(),
+    ]) {
+      const products = await request(server).get('/products').set('Cookie', cookie)
+
+      expectPaymentRequired(products, '/products')
+    }
+
+    const foreign = await request(server)
+      .get('/products')
+      .set('Cookie', foreignManagerRequestAuthorization())
+
+    expect(foreign.status).toBe(200)
+  })
+
+  it('removes access from an open session once the trial end passes', async () => {
+    const { establishmentId } = MrpModuleFixture.accounts
+    const subscription =
+      await fixture.subscriptions.findByEstablishmentId(establishmentId)
+    const trialEndsAt = subscription?.trialEndsAt?.getTime() ?? Number.NaN
+    const cookie = managerRequestAuthorization()
+    const clock = vi.spyOn(DatetimeProvider.prototype, 'now')
+
+    try {
+      clock.mockReturnValue(new Date(trialEndsAt - 1))
+      const beforeEnd = await request(fixture.app.getHttpServer())
+        .get('/products')
+        .set('Cookie', cookie)
+      clock.mockReturnValue(new Date(trialEndsAt))
+      const atEnd = await request(fixture.app.getHttpServer())
+        .get('/products')
+        .set('Cookie', cookie)
+
+      expect(beforeEnd.status).toBe(200)
+      expectPaymentRequired(atEnd, '/products')
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('rejects a shop whose trial is still being prepared', async () => {
+    await fixture.subscriptions.removeAll()
+
+    for (const cookie of [
+      managerRequestAuthorization(),
+      operatorRequestAuthorization(),
+    ]) {
+      const response = await request(fixture.app.getHttpServer())
+        .get('/products')
+        .set('Cookie', cookie)
+
+      expectPaymentRequired(response, '/products')
+    }
   })
 })

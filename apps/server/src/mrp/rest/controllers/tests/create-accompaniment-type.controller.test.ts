@@ -2,9 +2,10 @@ import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import type { BetterAuthFixture } from '@/identity/fixtures/better-auth-fixture'
-import type { MrpModuleFixture } from '@/mrp/fixtures/mrp-module-fixture'
+import { MrpModuleFixture } from '@/mrp/fixtures/mrp-module-fixture'
 
 import {
+  expectPaymentRequired,
   foreignManagerRequestAuthorization,
   managerRequestAuthorization,
   operatorRequestAuthorization,
@@ -84,5 +85,20 @@ describe('Create Accompaniment Type Controller [POST /accompaniment-types]', () 
     expect(foreignManager.body.establishmentId).toBe(
       '42000000-0000-0000-0000-000000000001',
     )
+  })
+
+  it('rejects a blocked shop without creating the type', async () => {
+    const { establishmentId } = MrpModuleFixture.accounts
+    await fixture.subscriptions.replace(establishmentId, { status: 'blocked' })
+
+    const response = await request(fixture.app.getHttpServer())
+      .post('/accompaniment-types')
+      .set('Cookie', managerRequestAuthorization())
+      .send({ name: 'Blocked Topping' })
+
+    expectPaymentRequired(response, '/accompaniment-types')
+    await expect(
+      fixture.accompanimentTypes.findByName(establishmentId, 'Blocked Topping'),
+    ).resolves.toBeUndefined()
   })
 })

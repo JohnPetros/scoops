@@ -9,4 +9,5 @@ export const IDENTITY_PROVIDERS = {
   globalSearchIdentity: Symbol('IDENTITY_PROVIDERS.globalSearchIdentity'),
   globalSearchMrp: Symbol('IDENTITY_PROVIDERS.globalSearchMrp'),
   globalSearchPdv: Symbol('IDENTITY_PROVIDERS.globalSearchPdv'),
+  globalSearchBilling: Symbol('IDENTITY_PROVIDERS.globalSearchBilling'),
 } as const

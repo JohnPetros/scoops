@@ -56,12 +56,20 @@ workflow's `RUNTIME_SETTINGS` list and to the job or step `env`.
 
 App secrets live only in Coolify, in each server application's environment
 variables: `DATABASE_URL`, `DATABASE_LISTENER_URL` (optional),
-`BETTER_AUTH_SECRET`, `SCOOPS_PDV_PREVIEW_TOKEN_SECRET`, `RESEND_API_KEY`,
-`INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`. The sync upserts only the
+`BETTER_AUTH_SECRET`, `SCOOPS_PDV_PREVIEW_TOKEN_SECRET`,
+`SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET`, `RESEND_API_KEY`, `INNGEST_EVENT_KEY`
+and `INNGEST_SIGNING_KEY`. The sync upserts only the
 workflow's settings, so it leaves them in place, and rotating one takes a
 Coolify restart rather than a deploy. The server checks its environment at
 startup, so a missing secret fails the health check and Coolify keeps the
 running version. The web app has no runtime secrets.
+
+`SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET` has two extra rules. It must already
+exist in Coolify for staging before a change that requires it merges into
+`main`, because that push deploys staging, and for production before the
+release PR that carries it merges. It must not be rotated: it keys the stored
+hashes of the emails that already used a trial, so a new value makes every one
+of those emails eligible for another trial.
 
 | | Staging | Production |
 | --- | --- | --- |

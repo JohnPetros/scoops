@@ -134,8 +134,8 @@ PRQ-02, PRQ-10, PRQ-13, and PRQ-14.
 - Saving a corrected email must invalidate the previous confirmation link and send a
   new link without restarting the original seven-day deadline.
 - Unconfirmed onboarding must expire after seven days. Expiration must remove the
-  pending establishment and corresponding Billing record and release the email for a
-  new attempt.
+  pending establishment and release the email for a new attempt. Registration creates
+  no Billing record; Billing starts the trial only when the first Manager confirms.
 - Public user creation must not exist outside a new-establishment onboarding or valid
   invitation.
 - Billing may accompany onboarding, but Billing owns commercial subscription rules.
@@ -686,8 +686,8 @@ flowchart LR
 1. The Prospective Manager starts public onboarding.
 2. The system requests the establishment name, Manager name, email, and password.
 3. The Prospective Manager submits the registration.
-4. The system keeps the establishment and Billing record pending and requests
-   confirmation.
+4. The system keeps the establishment pending, creates no Billing record, and
+   requests confirmation.
 5. From pending confirmation, the Prospective Manager may select `Go back and
    correct`:
    - The system returns to the initial step in edit mode, preserves both names, and

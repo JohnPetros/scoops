@@ -11,10 +11,13 @@ export const LandingPricingOffer = () => (
   <div className='landing-pricing-offer'>
     <h3>Scoops Completo</h3>
     <p className='landing-pricing-price'>
-      <span>R$ 79,90</span>
+      <span>R$ 99,90</span>
       <span className='landing-pricing-period'>/mês</span>
     </p>
     <p className='landing-pricing-tax'>Impostos inclusos</p>
+    <p className='landing-pricing-tax'>
+      Sem outras taxas: implantação, usuários adicionais e cancelamento custam R$ 0.
+    </p>
     <div className='landing-pricing-included'>
       <p>Todos os recursos em um único plano</p>
       <ul>
