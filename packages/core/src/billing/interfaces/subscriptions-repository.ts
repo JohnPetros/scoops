@@ -11,6 +11,7 @@ export interface SubscriptionsRepository {
   findByProviderSubscriptionId(
     providerSubscriptionId: string,
   ): Promise<Subscription | undefined>
+  findByProviderCustomerId(providerCustomerId: string): Promise<Subscription | undefined>
   replace(establishmentId: string, changes: SubscriptionUpdate): Promise<Subscription>
   removeAll(): Promise<void>
 }

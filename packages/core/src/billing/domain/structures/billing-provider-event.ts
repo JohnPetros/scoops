@@ -1,9 +1,13 @@
+import type { BillingProviderEventType } from '#billing/domain/structures/billing-provider-event-type.ts'
+
 export type BillingProviderEvent = {
-  readonly eventId: string
-  readonly type: string
-  readonly providerCustomerId?: string
-  readonly providerSubscriptionId?: string
-  readonly providerChargeId?: string
+  readonly providerEventId: string
+  readonly type: BillingProviderEventType
+  readonly providerEventType: string
   readonly occurredAt: Date
-  readonly payload: unknown
+  readonly checkoutReference?: string
+  readonly providerCheckoutId?: string
+  readonly providerPaymentId?: string
+  readonly providerSubscriptionId?: string
+  readonly providerCustomerId?: string
 }

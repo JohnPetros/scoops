@@ -1,4 +1,5 @@
 import type { BillingAcceptancesRepository } from '#billing/interfaces/billing-acceptances-repository.ts'
+import type { BillingCheckoutsRepository } from '#billing/interfaces/billing-checkouts-repository.ts'
 import type { BillingProviderEventsRepository } from '#billing/interfaces/billing-provider-events-repository.ts'
 import type { BillingProfilesRepository } from '#billing/interfaces/billing-profiles-repository.ts'
 import type { ChargesRepository } from '#billing/interfaces/charges-repository.ts'
@@ -13,6 +14,7 @@ export type BillingDatabaseRepositories = {
   chargesRepository: ChargesRepository
   fiscalDocumentsRepository: FiscalDocumentsRepository
   billingAcceptancesRepository: BillingAcceptancesRepository
+  billingCheckoutsRepository: BillingCheckoutsRepository
   trialEligibilitiesRepository: TrialEligibilitiesRepository
   billingProviderEventsRepository: BillingProviderEventsRepository
   eventsRepository: Pick<EventsRepository, 'add'>
