@@ -10,3 +10,28 @@ Cookie: {{sessionCookie}}
 GET {{baseUrl}}/subscriptions/current
 Accept: application/json
 Cookie: {{sessionCookie}}
+
+
+### Start a card checkout for the current shop (Manager only, trial or blocked shop)
+POST {{baseUrl}}/subscriptions/checkout
+Accept: application/json
+Content-Type: application/json
+Cookie: {{sessionCookie}}
+Origin: http://localhost:4000
+
+{
+  "paymentMethod": "card",
+  "termsAccepted": true
+}
+
+### Start an Automatic Pix checkout for the current shop (Manager only, trial or blocked shop)
+POST {{baseUrl}}/subscriptions/checkout
+Accept: application/json
+Content-Type: application/json
+Cookie: {{sessionCookie}}
+Origin: http://localhost:4000
+
+{
+  "paymentMethod": "automatic-pix",
+  "termsAccepted": true
+}

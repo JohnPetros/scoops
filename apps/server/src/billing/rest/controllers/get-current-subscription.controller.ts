@@ -1,6 +1,9 @@
 import { Get, HttpStatus, Inject } from '@nestjs/common'
 import { ApiResponse } from '@nestjs/swagger'
-import type { SubscriptionsRepository } from '@scoops/core/billing/interfaces'
+import type {
+  BillingCheckoutsRepository,
+  SubscriptionsRepository,
+} from '@scoops/core/billing/interfaces'
 import { GetSubscriptionSummaryUseCase } from '@scoops/core/billing/use-cases'
 import type { Account } from '@scoops/core/identity/domain/entities'
 import { UserProfile } from '@scoops/core/identity/domain/structures'
@@ -19,10 +22,13 @@ export class GetCurrentSubscriptionController {
   constructor(
     @Inject(BILLING_REPOSITORIES.subscriptions)
     subscriptionsRepository: SubscriptionsRepository,
+    @Inject(BILLING_REPOSITORIES.checkouts)
+    billingCheckoutsRepository: BillingCheckoutsRepository,
     @Inject(DatetimeProvider) datetimeProvider: DatetimeProvider,
   ) {
     this.useCase = new GetSubscriptionSummaryUseCase(
       subscriptionsRepository,
+      billingCheckoutsRepository,
       datetimeProvider,
     )
   }

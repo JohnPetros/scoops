@@ -1,13 +1,10 @@
 import type {
-  BillingAcceptancesRepository,
-  BillingProfilesRepository,
-  BillingProviderEventsRepository,
   ChargesRepository,
   FiscalDocumentsRepository,
 } from '@scoops/core/billing/interfaces'
 import { ServiceUnavailableError } from '@scoops/core/shared/domain/errors'
 
-// Temporary: checkout (#85) and renewal changes (#86) replace these five classes.
+// Temporary: renewal changes (#86) and PRQ-10 and PRQ-11 replace these two classes.
 abstract class UnavailableBillingRepository {
   protected abstract readonly repositoryName: string
 
@@ -47,25 +44,6 @@ export class UnavailableChargesRepository
   }
 }
 
-export class UnavailableBillingProfilesRepository
-  extends UnavailableBillingRepository
-  implements BillingProfilesRepository
-{
-  protected readonly repositoryName = 'de dados de faturamento'
-
-  add() {
-    return this.reject()
-  }
-
-  findByEstablishmentId() {
-    return this.reject()
-  }
-
-  replace() {
-    return this.reject()
-  }
-}
-
 export class UnavailableFiscalDocumentsRepository
   extends UnavailableBillingRepository
   implements FiscalDocumentsRepository
@@ -81,36 +59,6 @@ export class UnavailableFiscalDocumentsRepository
   }
 
   replace() {
-    return this.reject()
-  }
-}
-
-export class UnavailableBillingAcceptancesRepository
-  extends UnavailableBillingRepository
-  implements BillingAcceptancesRepository
-{
-  protected readonly repositoryName = 'de aceites de cobrança'
-
-  add() {
-    return this.reject()
-  }
-
-  findLatestByEstablishmentId() {
-    return this.reject()
-  }
-}
-
-export class UnavailableBillingProviderEventsRepository
-  extends UnavailableBillingRepository
-  implements BillingProviderEventsRepository
-{
-  protected readonly repositoryName = 'de eventos do provedor de cobrança'
-
-  hasProcessed() {
-    return this.reject()
-  }
-
-  markProcessed() {
     return this.reject()
   }
 }

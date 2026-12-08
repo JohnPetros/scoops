@@ -27,7 +27,9 @@ export class RestFixture {
       const builder = Test.createTestingModule(metadata)
       const moduleRef = await (configure?.(builder) ?? builder).compile()
       app = moduleRef.createNestApplication()
-      new App(app).configureHttpTelemetry(moduleRef.get(SentryTelemetry))
+      const testApp = new App(app)
+      testApp.configureTrustProxy()
+      testApp.configureHttpTelemetry(moduleRef.get(SentryTelemetry))
       app.use((request: { headers: { origin?: string } }, _response, next) => {
         request.headers.origin ??= 'http://localhost:4000'
         next()

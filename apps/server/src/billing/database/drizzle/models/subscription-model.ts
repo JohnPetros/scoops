@@ -46,6 +46,9 @@ export const subscriptionModel = pgTable(
     uniqueIndex('billing_subscriptions_provider_subscription_unique').on(
       table.providerSubscriptionId,
     ),
+    uniqueIndex('billing_subscriptions_provider_customer_unique').on(
+      table.providerCustomerId,
+    ),
     index('billing_subscriptions_status_idx').on(table.status),
   ],
 )

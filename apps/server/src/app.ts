@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
+import type { NestExpressApplication } from '@nestjs/platform-express'
 import { toNodeHandler } from 'better-auth/node'
 import type { NextFunction, Request, Response } from 'express'
 import type { IncomingMessage } from 'node:http'
@@ -22,10 +23,13 @@ export type HttpAuthBootstrapOptions = {
   telemetry: SentryTelemetry
 }
 
+const TRUSTED_PROXY_HOPS = 2
+
 export class App {
   constructor(public readonly instance: INestApplication) {}
 
   configureHttpApp(auth: AuthHandler, options: HttpAuthBootstrapOptions): void {
+    this.configureTrustProxy()
     this.configureHttpTelemetry(options.telemetry)
 
     this.instance.enableCors({
@@ -63,6 +67,12 @@ export class App {
     this.instance.useGlobalFilters(
       new GlobalErrorHandler(this.instance.get(HttpAdapterHost), options.telemetry),
     )
+  }
+
+  configureTrustProxy(): void {
+    const expressApp = this.instance as NestExpressApplication
+
+    expressApp.set('trust proxy', TRUSTED_PROXY_HOPS)
   }
 
   configureHttpTelemetry(telemetry: SentryTelemetry): void {

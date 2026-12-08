@@ -1,0 +1,54 @@
+@baseUrl = http://localhost:4444
+@sessionCookie = scoops.session_token=<token>
+
+### Get the current shop's billing data (Manager only)
+GET {{baseUrl}}/billing-profile
+Accept: application/json
+Cookie: {{sessionCookie}}
+
+### Save the current shop's billing data as a company (Manager only)
+PUT {{baseUrl}}/billing-profile
+Accept: application/json
+Content-Type: application/json
+Cookie: {{sessionCookie}}
+Origin: http://localhost:4000
+
+{
+  "holderType": "company",
+  "holderName": "Gelateria Centro Ltda",
+  "taxId": "11.222.333/0001-81",
+  "billingEmail": "financeiro@gelateria.example.com",
+  "phone": "(11) 98765-4321",
+  "address": {
+    "postalCode": "01310-100",
+    "street": "Avenida Paulista",
+    "number": "1578",
+    "complement": "Sala 4",
+    "neighborhood": "Bela Vista",
+    "city": "São Paulo",
+    "state": "SP"
+  }
+}
+
+### Save the current shop's billing data as an individual (Manager only)
+PUT {{baseUrl}}/billing-profile
+Accept: application/json
+Content-Type: application/json
+Cookie: {{sessionCookie}}
+Origin: http://localhost:4000
+
+{
+  "holderType": "individual",
+  "holderName": "Maria Silva",
+  "taxId": "123.456.789-09",
+  "billingEmail": "maria@example.com",
+  "phone": "(11) 98765-4321",
+  "address": {
+    "postalCode": "01310-100",
+    "street": "Avenida Paulista",
+    "number": "S/N",
+    "neighborhood": "Bela Vista",
+    "city": "São Paulo",
+    "state": "SP"
+  }
+}

@@ -82,6 +82,18 @@ export class DrizzleSubscriptionsRepository
     return record ? DrizzleSubscriptionMapper.toDomain(record) : undefined
   }
 
+  async findByProviderCustomerId(
+    providerCustomerId: string,
+  ): Promise<Subscription | undefined> {
+    const [record] = await this.database
+      .select()
+      .from(subscriptionModel)
+      .where(eq(subscriptionModel.providerCustomerId, providerCustomerId))
+      .limit(1)
+
+    return record ? DrizzleSubscriptionMapper.toDomain(record) : undefined
+  }
+
   async replace(
     establishmentId: string,
     changes: SubscriptionUpdate,

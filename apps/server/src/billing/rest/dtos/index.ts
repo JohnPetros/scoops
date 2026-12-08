@@ -1,2 +1,7 @@
 export * from './billing-access-response.dto'
+export * from './billing-address-response.dto'
+export * from './billing-checkout-response.dto'
+export * from './billing-profile-response.dto'
+export * from './latest-billing-checkout-response.dto'
+export * from './payment-method-response.dto'
 export * from './subscription-summary-response.dto'

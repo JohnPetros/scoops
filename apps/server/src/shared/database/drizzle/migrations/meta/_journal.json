@@ -232,6 +232,13 @@
       "when": 1796417417909,
       "tag": "0032_trial_eligibilities",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796686313490,
+      "tag": "0033_billing_checkout",
+      "breakpoints": true
     }
   ]
 }

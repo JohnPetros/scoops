@@ -6,6 +6,10 @@ import { Inject, Injectable } from '@nestjs/common'
 
 import { BILLING_REPOSITORIES } from '@/billing/constants'
 import type {
+  BillingAcceptancesRepository,
+  BillingCheckoutsRepository,
+  BillingProfilesRepository,
+  BillingProviderEventsRepository,
   SubscriptionsRepository,
   TrialEligibilitiesRepository,
 } from '@scoops/core/billing/interfaces'
@@ -18,6 +22,14 @@ export type BillingSeed = {
 @Injectable()
 export class BillingSeeder {
   constructor(
+    @Inject(BILLING_REPOSITORIES.acceptances)
+    private readonly acceptancesRepository: BillingAcceptancesRepository,
+    @Inject(BILLING_REPOSITORIES.checkouts)
+    private readonly checkoutsRepository: BillingCheckoutsRepository,
+    @Inject(BILLING_REPOSITORIES.profiles)
+    private readonly profilesRepository: BillingProfilesRepository,
+    @Inject(BILLING_REPOSITORIES.providerEvents)
+    private readonly providerEventsRepository: BillingProviderEventsRepository,
     @Inject(BILLING_REPOSITORIES.subscriptions)
     private readonly subscriptionsRepository: SubscriptionsRepository,
     @Inject(BILLING_REPOSITORIES.trialEligibilities)
@@ -25,6 +37,10 @@ export class BillingSeeder {
   ) {}
 
   async clear(): Promise<void> {
+    await this.providerEventsRepository.removeAll()
+    await this.checkoutsRepository.removeAll()
+    await this.acceptancesRepository.removeAll()
+    await this.profilesRepository.removeAll()
     await this.trialEligibilitiesRepository.removeAll()
     await this.subscriptionsRepository.removeAll()
   }
