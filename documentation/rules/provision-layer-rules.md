@@ -124,6 +124,13 @@ This keeps the integration replaceable in tests and keeps third-party calls out
 of contexts, widgets, route middleware, and services. A realtime channel may
 also own the shared EventSource lifecycle, validation, retry, fan-out and
 cleanup when direct channel subscriptions are the intended application boundary.
+A public, credential-free, read-only lookup that the browser calls directly, such as the
+ViaCEP postal-code lookup, is not a provision integration. It holds no secret, session or
+lifecycle, so it is a REST service in `apps/web/src/rest/services/` over a second
+`RestClient` without credentials, with its response mapper in `apps/web/src/rest/mappers/`.
+Any web integration that needs a credential, a session, a subscription or cleanup still
+follows the client-plus-adapter shape above.
+
 Web authentication uses
 credentialed requests and an `HttpOnly` cookie issued by the server; browser
 code must not read, persist, or synthesize session tokens. Better Auth secrets
