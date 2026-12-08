@@ -282,19 +282,30 @@ export class AsaasBillingProvider implements BillingProvider {
     providerCustomerId?: string,
   ): Promise<string> {
     const body = this.toCustomerBody(customer)
-    const existingId =
-      providerCustomerId ?? (await this.findCustomerId(customer.establishmentId))
 
-    if (existingId) {
-      await this.send({
-        method: 'PUT',
-        path: `/customers/${encodeURIComponent(existingId)}`,
-        body,
-      })
-      return existingId
-    }
+    if (providerCustomerId && (await this.updateCustomer(providerCustomerId, body)))
+      return providerCustomerId
+
+    const foundId = await this.findCustomerId(customer.establishmentId)
+
+    if (
+      foundId &&
+      foundId !== providerCustomerId &&
+      (await this.updateCustomer(foundId, body))
+    )
+      return foundId
 
     return this.readId(await this.send({ method: 'POST', path: '/customers', body }))
+  }
+
+  private async updateCustomer(customerId: string, body: JsonObject): Promise<boolean> {
+    const updated = await this.sendOrNotFound({
+      method: 'PUT',
+      path: `/customers/${encodeURIComponent(customerId)}`,
+      body,
+    })
+
+    return updated !== undefined
   }
 
   private async findCustomerId(establishmentId: string): Promise<string | undefined> {
@@ -363,25 +374,37 @@ export class AsaasBillingProvider implements BillingProvider {
   private async createPixCheckout(
     request: BillingCheckoutRequest,
   ): Promise<CheckoutSession> {
-    const subscription = await this.send({
-      method: 'POST',
-      path: '/subscriptions',
-      body: {
-        customer: request.providerCustomerId,
-        billingType: 'PIX',
-        cycle: 'MONTHLY',
-        value: request.amount,
-        nextDueDate: this.formatBusinessDate(request.firstDueDate),
-        description: ScoopsCompletePlan.name,
-        externalReference: request.checkoutId,
-      },
-    })
-    const providerSubscriptionId = this.readId(subscription)
+    const providerSubscriptionId = await this.createPixSubscription(request)
 
     try {
       return await this.openPixInvoice(request, providerSubscriptionId)
     } catch (error) {
       await this.discardSubscription(providerSubscriptionId)
+      throw error
+    }
+  }
+
+  private async createPixSubscription(request: BillingCheckoutRequest): Promise<string> {
+    try {
+      return this.readId(
+        await this.send({
+          method: 'POST',
+          path: '/subscriptions',
+          body: {
+            customer: request.providerCustomerId,
+            billingType: 'PIX',
+            cycle: 'MONTHLY',
+            value: request.amount,
+            nextDueDate: this.formatBusinessDate(request.firstDueDate),
+            description: ScoopsCompletePlan.name,
+            externalReference: request.checkoutId,
+          },
+        }),
+      )
+    } catch (error) {
+      if (error instanceof ServiceUnavailableError)
+        await this.discardUnconfirmedSubscription(request.checkoutId)
+
       throw error
     }
   }
@@ -405,11 +428,54 @@ export class AsaasBillingProvider implements BillingProvider {
     return { url, providerSubscriptionId, providerPaymentId }
   }
 
-  private async discardSubscription(providerSubscriptionId: string): Promise<void> {
+  private discardSubscription(providerSubscriptionId: string): Promise<void> {
+    return this.cleanUp(() => this.deleteSubscription(providerSubscriptionId))
+  }
+
+  private discardUnconfirmedSubscription(checkoutId: string): Promise<void> {
+    return this.cleanUp(async () => {
+      const providerSubscriptionId = await this.findSubscriptionId(checkoutId)
+
+      if (providerSubscriptionId) await this.deleteSubscription(providerSubscriptionId)
+    })
+  }
+
+  private async findSubscriptionId(checkoutId: string): Promise<string | undefined> {
+    const response = await this.send({
+      method: 'GET',
+      path: '/subscriptions',
+      query: { externalReference: checkoutId },
+    })
+
+    return this.readFirstId(
+      this.readList(response).filter(
+        (subscription) =>
+          this.readString(subscription, 'externalReference') === checkoutId,
+      ),
+    )
+  }
+
+  private async deleteSubscription(providerSubscriptionId: string): Promise<void> {
     await this.sendOrNotFound({
       method: 'DELETE',
       path: `/subscriptions/${encodeURIComponent(providerSubscriptionId)}`,
-    }).catch(() => undefined)
+    })
+  }
+
+  private async cleanUp(run: () => Promise<void>): Promise<void> {
+    const startedAt = Date.now()
+
+    try {
+      await run()
+    } catch (error) {
+      this.telemetry.recordProviderCall({
+        dependency: PROVIDER_DEPENDENCY,
+        operation: 'cancelCheckout',
+        outcome: 'failure',
+        durationMs: Date.now() - startedAt,
+        errorClass: error instanceof Error ? error.constructor.name : 'Error',
+      })
+    }
   }
 
   private async cancelOpenCheckout(checkout: BillingCheckout): Promise<void> {

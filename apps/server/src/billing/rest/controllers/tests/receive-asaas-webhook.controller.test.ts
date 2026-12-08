@@ -299,6 +299,154 @@ describe('Receive Asaas Webhook Controller [POST /billing/webhooks/asaas]', () =
     })
   })
 
+  describe('Pix Automatic authorization events', () => {
+    const PIX_SUBSCRIPTION_ID = 'sub_pix_authorization_0001'
+    const PIX_CUSTOMER_ID = 'cus_pix_authorization_0001'
+
+    function authorizationEvent(
+      eventName: string,
+      envelopeKey: 'pixAutomaticAuthorization' | 'authorization',
+      identifiers: Record<string, string>,
+    ) {
+      return {
+        id: `evt_${eventName.toLowerCase()}_0001`,
+        event: eventName,
+        dateCreated: '2026-06-05 10:00:00',
+        [envelopeKey]: { id: 'auth_000001', status: 'ACTIVE', ...identifiers },
+      }
+    }
+
+    it.each([
+      [
+        'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED',
+        'pixAutomaticAuthorization',
+        { subscription: PIX_SUBSCRIPTION_ID, customer: PIX_CUSTOMER_ID },
+      ],
+      [
+        'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CANCELLED',
+        'pixAutomaticAuthorization',
+        { subscriptionId: PIX_SUBSCRIPTION_ID, customerId: PIX_CUSTOMER_ID },
+      ],
+      [
+        'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_EXPIRED',
+        'authorization',
+        { subscription: PIX_SUBSCRIPTION_ID, customerId: PIX_CUSTOMER_ID },
+      ],
+      [
+        'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_REFUSED',
+        'authorization',
+        { subscriptionId: PIX_SUBSCRIPTION_ID, customer: PIX_CUSTOMER_ID },
+      ],
+      [
+        'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CREATED',
+        'pixAutomaticAuthorization',
+        { subscription: PIX_SUBSCRIPTION_ID, customer: PIX_CUSTOMER_ID },
+      ],
+    ] as const)(
+      'stores %s with the authorization identifiers and starts its processing',
+      async (eventName, envelopeKey, identifiers) => {
+        await fixture.seedSubscription({
+          providerSubscriptionId: PIX_SUBSCRIPTION_ID,
+          providerCustomerId: PIX_CUSTOMER_ID,
+        })
+        const body = authorizationEvent(eventName, envelopeKey, identifiers)
+
+        const response = await authorizedWebhook(body)
+
+        expect(response.status).toBe(200)
+        expect(await findProviderEvents()).toEqual([
+          expect.objectContaining({
+            providerEventId: body.id,
+            providerEventType: eventName,
+            type: 'pix-authorization-changed',
+            establishmentId: accounts.establishmentId,
+            providerSubscriptionId: PIX_SUBSCRIPTION_ID,
+            providerCustomerId: PIX_CUSTOMER_ID,
+            providerPaymentId: null,
+            occurredAt: EVENT_TIME,
+          }),
+        ])
+        const outbox = await findReceivedOutboxEvents()
+        expect(outbox).toHaveLength(1)
+        expect(outbox[0].payload).toMatchObject({
+          establishmentId: accounts.establishmentId,
+          providerEventId: body.id,
+          type: 'pix-authorization-changed',
+          providerSubscriptionId: PIX_SUBSCRIPTION_ID,
+        })
+        expect(outbox[0].payload).not.toHaveProperty('checkoutId')
+      },
+    )
+
+    it.each([
+      ['pixAutomaticAuthorization', 'customer'],
+      ['authorization', 'customerId'],
+    ] as const)(
+      'resolves the shop from the %s %s when the authorization names no subscription',
+      async (envelopeKey, customerKey) => {
+        await fixture.seedSubscription({ providerCustomerId: PIX_CUSTOMER_ID })
+        const body = authorizationEvent(
+          'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED',
+          envelopeKey,
+          { [customerKey]: PIX_CUSTOMER_ID },
+        )
+
+        const response = await authorizedWebhook(body)
+
+        expect(response.status).toBe(200)
+        expect(await findProviderEvents()).toEqual([
+          expect.objectContaining({
+            establishmentId: accounts.establishmentId,
+            providerSubscriptionId: null,
+            providerCustomerId: PIX_CUSTOMER_ID,
+          }),
+        ])
+        expect(await findReceivedOutboxEvents()).toHaveLength(1)
+      },
+    )
+
+    it.each([
+      ['subscription', 'pixAutomaticAuthorization'],
+      ['subscriptionId', 'authorization'],
+    ] as const)(
+      'ties the open Pix attempt to the event through the %s of the %s',
+      async (subscriptionKey, envelopeKey) => {
+        const attempt = await checkouts.add({
+          establishmentId: accounts.establishmentId,
+          paymentMethod: PaymentMethodType.AutomaticPix,
+          status: BillingCheckoutStatus.Open,
+          previousSubscriptionStatus: SubscriptionStatus.Trial,
+          providerSubscriptionId: PIX_SUBSCRIPTION_ID,
+          providerPaymentId: 'pay_pix_authorization_0001',
+          url: 'https://sandbox.asaas.com/i/pay_pix_authorization_0001',
+          expiresAt: new Date(EVENT_TIME.getTime() + 60 * 60 * 1000),
+        })
+        const body = authorizationEvent(
+          'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED',
+          envelopeKey,
+          { [subscriptionKey]: PIX_SUBSCRIPTION_ID },
+        )
+
+        const response = await authorizedWebhook(body)
+
+        expect(response.status).toBe(200)
+        expect(await findProviderEvents()).toEqual([
+          expect.objectContaining({
+            establishmentId: accounts.establishmentId,
+            providerSubscriptionId: PIX_SUBSCRIPTION_ID,
+          }),
+        ])
+        const outbox = await findReceivedOutboxEvents()
+        expect(outbox).toHaveLength(1)
+        expect(outbox[0].payload).toMatchObject({
+          establishmentId: accounts.establishmentId,
+          checkoutId: attempt.id,
+          providerSubscriptionId: PIX_SUBSCRIPTION_ID,
+        })
+      },
+    )
+  })
+
   describe('events that are not applied', () => {
     it('answers 200 and stores nothing for an event type outside the list', async () => {
       const response = await authorizedWebhook({

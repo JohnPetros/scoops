@@ -193,6 +193,33 @@ describe('Save Billing Profile Controller [PUT /billing-profile]', () => {
       })
     })
 
+    it('creates the Asaas customer again and saves the profile when Asaas no longer finds it', async () => {
+      fixture.asaasStub.respondOnce('PUT /customers/:id', {
+        status: 404,
+        body: { errors: [{ code: 'invalid_object', description: 'Não encontrado.' }] },
+      })
+
+      const response = await saveBillingProfile(accounts.managerToken, INDIVIDUAL)
+
+      expect(response.status).toBe(200)
+      expect(
+        fixture.asaasStub.requestsTo('PUT /customers/:id').map(({ path }) => path),
+      ).toEqual([`/customers/${PROVIDER_CUSTOMER_ID}`])
+      expect(fixture.asaasStub.requestsTo('GET /customers')[0].query).toStrictEqual({
+        externalReference: accounts.establishmentId,
+      })
+      expect(fixture.asaasStub.requestsTo('POST /customers')).toHaveLength(1)
+      expect(fixture.asaasStub.requestsTo('POST /customers')[0].body).toMatchObject({
+        cpfCnpj: '12345678909',
+        externalReference: accounts.establishmentId,
+      })
+      expect(await findProfile()).toMatchObject({
+        id: previous?.id,
+        holderName: 'Maria Silva',
+        taxId: '12345678909',
+      })
+    })
+
     it('answers 503 and keeps the profile when Asaas is unavailable', async () => {
       fixture.asaasStub.fail('PUT /customers/:id')
 

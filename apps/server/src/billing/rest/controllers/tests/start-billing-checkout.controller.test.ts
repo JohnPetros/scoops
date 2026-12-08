@@ -179,6 +179,41 @@ describe('Start Billing Checkout Controller [POST /subscriptions/checkout]', () 
     })
 
     it.each([
+      ['one trusted proxy', '198.51.100.9, 203.0.113.7', '203.0.113.7'],
+      [
+        'forged entries before the last untrusted address',
+        '10.0.0.9, 198.51.100.9, 192.0.2.50',
+        '192.0.2.50',
+      ],
+    ])(
+      'records the last untrusted forwarded address with %s',
+      async (_description, forwardedFor, expectedIp) => {
+        await seedTrialShop()
+        openCardCheckoutAtAsaas()
+
+        const response = await startAsManager(CARD).set('X-Forwarded-For', forwardedFor)
+
+        expect(response.status).toBe(201)
+        expect(
+          await acceptances.findLatestByEstablishmentId(accounts.establishmentId),
+        ).toMatchObject({ ipAddress: expectedIp })
+      },
+    )
+
+    it('records the socket address when no forwarded address is sent', async () => {
+      await seedTrialShop()
+      openCardCheckoutAtAsaas()
+
+      const response = await startAsManager(CARD)
+
+      expect(response.status).toBe(201)
+      expect(
+        (await acceptances.findLatestByEstablishmentId(accounts.establishmentId))
+          ?.ipAddress,
+      ).toMatch(/^(::ffff:)?127\.0\.0\.1$|^::1$/)
+    })
+
+    it.each([
       ['missing', { paymentMethod: 'card' }],
       ['false', { paymentMethod: 'card', termsAccepted: false }],
       ['not a boolean', { paymentMethod: 'card', termsAccepted: 'true' }],
@@ -560,6 +595,243 @@ describe('Start Billing Checkout Controller [POST /subscriptions/checkout]', () 
       expect(response.status).toBe(201)
       expect(response.body).toStrictEqual({ checkoutUrl: CARD_CHECKOUT_LINK })
       expect((await findOpenAttempt()).status).toBe(BillingCheckoutStatus.Open)
+    })
+  })
+
+  describe('Pix subscription left behind at Asaas', () => {
+    const ORPHAN_ID = 'sub_orphan_000001'
+    const CLEANUP_FAILED = {
+      dependency: 'billing-provider',
+      operation: 'cancelCheckout',
+      outcome: 'failure',
+      durationMs: expect.any(Number),
+    }
+
+    function holdSubscriptionsReferencing(reference: (checkoutId: string) => string) {
+      stub().respond('GET /subscriptions', ({ query }) => ({
+        body: stub().list([
+          stub().subscription({
+            id: ORPHAN_ID,
+            externalReference: reference(query.externalReference),
+          }),
+        ]),
+      }))
+    }
+
+    function holdOrphanSubscription() {
+      holdSubscriptionsReferencing((checkoutId) => checkoutId)
+    }
+
+    async function findLatestAttempt() {
+      const attempt = await checkouts.findLatestByEstablishmentId(
+        accounts.establishmentId,
+      )
+
+      if (!attempt) throw new Error('Expected a checkout attempt.')
+
+      return attempt
+    }
+
+    it.each([
+      ['does not answer in time', 'hang'],
+      ['answers 500', 'fail'],
+    ] as const)(
+      'looks the subscription up by the checkout reference and deletes it when Asaas %s on the creation',
+      async (_description, failure) => {
+        await seedBlockedShop('cus_existing_0001')
+        stub()[failure]('POST /subscriptions')
+        holdOrphanSubscription()
+
+        const response = await startAsManager(AUTOMATIC_PIX)
+
+        const attempt = await findLatestAttempt()
+        expect(response.status).toBe(503)
+        expect(attempt.status).toBe(BillingCheckoutStatus.Cancelled)
+        expect(
+          stub()
+            .requestsTo('GET /subscriptions')
+            .map(({ query }) => query),
+        ).toEqual([{ externalReference: attempt.id }])
+        expect(
+          stub()
+            .requestsTo('DELETE /subscriptions/:id')
+            .map(({ path }) => path),
+        ).toEqual([`/subscriptions/${ORPHAN_ID}`])
+      },
+    )
+
+    it('deletes nothing when no subscription carries the checkout reference', async () => {
+      await seedBlockedShop('cus_existing_0001')
+      stub().hang('POST /subscriptions')
+      holdSubscriptionsReferencing(() => 'another-reference')
+      const recordProviderCall = vi.spyOn(fixture.telemetry, 'recordProviderCall')
+
+      const response = await startAsManager(AUTOMATIC_PIX)
+
+      expect(response.status).toBe(503)
+      expect(stub().requestsTo('GET /subscriptions')).toHaveLength(1)
+      expect(stub().requestsTo('DELETE /subscriptions/:id')).toHaveLength(0)
+      expect(recordProviderCall).not.toHaveBeenCalledWith(
+        expect.objectContaining({ operation: 'cancelCheckout' }),
+      )
+    })
+
+    it('looks nothing up when Asaas refuses the subscription outright', async () => {
+      await seedBlockedShop('cus_existing_0001')
+      stub().reject('POST /subscriptions')
+      holdOrphanSubscription()
+
+      const response = await startAsManager(AUTOMATIC_PIX)
+
+      expect(response.status).toBe(400)
+      expect(response.body.message).toBe(ASAAS_REFUSED_MESSAGE)
+      expect(stub().requestsTo('GET /subscriptions')).toHaveLength(0)
+      expect(stub().requestsTo('DELETE /subscriptions/:id')).toHaveLength(0)
+    })
+
+    it('records the failed cleanup and keeps the 503 when the lookup fails', async () => {
+      await seedBlockedShop('cus_existing_0001')
+      stub().hang('POST /subscriptions')
+      stub().fail('GET /subscriptions')
+      const recordProviderCall = vi.spyOn(fixture.telemetry, 'recordProviderCall')
+
+      const response = await startAsManager(AUTOMATIC_PIX)
+
+      expect(response.status).toBe(503)
+      expect(recordProviderCall).toHaveBeenCalledWith({
+        ...CLEANUP_FAILED,
+        errorClass: 'ServiceUnavailableError',
+      })
+      expect(JSON.stringify(recordProviderCall.mock.calls)).not.toContain(
+        BillingModuleFixture.asaas.apiKey,
+      )
+      expect(stub().requestsTo('DELETE /subscriptions/:id')).toHaveLength(0)
+    })
+
+    it('records the failed cleanup and keeps the 503 when the deletion fails', async () => {
+      await seedBlockedShop('cus_existing_0001')
+      stub().hang('POST /subscriptions')
+      holdOrphanSubscription()
+      stub().fail('DELETE /subscriptions/:id')
+      const recordProviderCall = vi.spyOn(fixture.telemetry, 'recordProviderCall')
+
+      const response = await startAsManager(AUTOMATIC_PIX)
+
+      expect(response.status).toBe(503)
+      expect(stub().requestsTo('DELETE /subscriptions/:id')).toHaveLength(1)
+      expect(recordProviderCall).toHaveBeenCalledWith({
+        ...CLEANUP_FAILED,
+        errorClass: 'ServiceUnavailableError',
+      })
+    })
+
+    it('deletes the subscription it created when the first charge cannot be opened', async () => {
+      await seedBlockedShop('cus_existing_0001')
+      stub().respond('GET /subscriptions/:id/payments', { body: stub().list([]) })
+      const recordProviderCall = vi.spyOn(fixture.telemetry, 'recordProviderCall')
+
+      const response = await startAsManager(AUTOMATIC_PIX)
+
+      expect(response.status).toBe(503)
+      expect(
+        stub()
+          .requestsTo('DELETE /subscriptions/:id')
+          .map(({ path }) => path),
+      ).toEqual(['/subscriptions/sub_stub_000001'])
+      expect(recordProviderCall).not.toHaveBeenCalledWith(
+        expect.objectContaining({ operation: 'cancelCheckout' }),
+      )
+    })
+
+    it('records the failed cleanup when that subscription cannot be deleted', async () => {
+      await seedBlockedShop('cus_existing_0001')
+      stub().respond('GET /subscriptions/:id/payments', { body: stub().list([]) })
+      stub().fail('DELETE /subscriptions/:id')
+      const recordProviderCall = vi.spyOn(fixture.telemetry, 'recordProviderCall')
+
+      const response = await startAsManager(AUTOMATIC_PIX)
+
+      expect(response.status).toBe(503)
+      expect(recordProviderCall).toHaveBeenCalledWith({
+        ...CLEANUP_FAILED,
+        errorClass: 'ServiceUnavailableError',
+      })
+    })
+  })
+
+  describe('Asaas customer that no longer exists', () => {
+    const MISSING_CUSTOMER_ID = 'cus_missing_000001'
+    const NOT_FOUND = {
+      status: 404,
+      body: { errors: [{ code: 'invalid_object', description: 'Não encontrado.' }] },
+    }
+
+    it('creates the customer again and uses its id for the Checkout', async () => {
+      await seedBlockedShop(MISSING_CUSTOMER_ID)
+      stub().respondOnce('PUT /customers/:id', NOT_FOUND)
+      openCardCheckoutAtAsaas()
+
+      const response = await startAsManager()
+
+      expect(response.status).toBe(201)
+      expect(
+        stub()
+          .requestsTo('PUT /customers/:id')
+          .map(({ path }) => path),
+      ).toEqual([`/customers/${MISSING_CUSTOMER_ID}`])
+      expect(stub().requestsTo('GET /customers')[0].query).toStrictEqual({
+        externalReference: accounts.establishmentId,
+      })
+      expect(stub().requestsTo('POST /customers')).toHaveLength(1)
+      expect(stub().requestsTo('POST /checkouts')[0].body).toMatchObject({
+        customer: 'cus_stub_000001',
+      })
+      expect(
+        (await fixture.subscriptions.findByEstablishmentId(accounts.establishmentId))
+          ?.providerCustomerId,
+      ).toBe('cus_stub_000001')
+    })
+
+    it('updates the customer that Asaas still holds under the shop reference instead of creating another', async () => {
+      await seedBlockedShop(MISSING_CUSTOMER_ID)
+      stub().respondOnce('PUT /customers/:id', NOT_FOUND)
+      stub().respond('GET /customers', {
+        body: stub().list([
+          { id: 'cus_current_000002', externalReference: accounts.establishmentId },
+        ]),
+      })
+      openCardCheckoutAtAsaas()
+
+      const response = await startAsManager()
+
+      expect(response.status).toBe(201)
+      expect(
+        stub()
+          .requestsTo('PUT /customers/:id')
+          .map(({ path }) => path),
+      ).toEqual([`/customers/${MISSING_CUSTOMER_ID}`, '/customers/cus_current_000002'])
+      expect(stub().requestsTo('POST /customers')).toHaveLength(0)
+      expect(stub().requestsTo('POST /checkouts')[0].body).toMatchObject({
+        customer: 'cus_current_000002',
+      })
+      expect(
+        (await fixture.subscriptions.findByEstablishmentId(accounts.establishmentId))
+          ?.providerCustomerId,
+      ).toBe('cus_current_000002')
+    })
+
+    it('answers 400 and leaves nothing open when Asaas refuses the new customer', async () => {
+      await seedBlockedShop(MISSING_CUSTOMER_ID)
+      stub().respondOnce('PUT /customers/:id', NOT_FOUND)
+      stub().reject('POST /customers')
+
+      const response = await startAsManager()
+
+      expect(response.status).toBe(400)
+      expect(response.body.message).toBe(ASAAS_REFUSED_MESSAGE)
+      expect(
+        await checkouts.findOpenByEstablishmentId(accounts.establishmentId),
+      ).toBeUndefined()
     })
   })
 

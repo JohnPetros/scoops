@@ -383,6 +383,35 @@ describe('Apply Billing Provider Event Job', () => {
     await expect(getAccessLevel(shopId)).resolves.toBe(BillingAccessLevel.Full)
   })
 
+  it('shows an Automatic Pix subscription as active at once when its authorization was activated before the first payment', async () => {
+    await seedBlockedShop()
+    const attempt = await seedPixAttempt()
+    readBackPixPayment('RECEIVED')
+    fixture.asaasStub.respond('GET /pix/automatic/authorizations', {
+      body: fixture.asaasStub.list([{ id: 'auth_000001', status: 'ACTIVE' }]),
+    })
+
+    const run = await receive(attempt)
+
+    expect(run.status.toLowerCase()).toBe('completed')
+    expect(
+      fixture.asaasStub.requestsTo('GET /pix/automatic/authorizations'),
+    ).toHaveLength(1)
+    await expect(
+      fixture.subscriptions.findByEstablishmentId(shopId),
+    ).resolves.toMatchObject({
+      status: SubscriptionStatus.Active,
+      providerSubscriptionId: 'sub_pix_000001',
+      paymentMethod: {
+        type: PaymentMethodType.AutomaticPix,
+        status: PaymentMethodStatus.Active,
+      },
+    })
+    await expect(findAttempt(attempt.id)).resolves.toMatchObject({
+      status: BillingCheckoutStatus.Paid,
+    })
+  })
+
   it('keeps a trial shop with full access and a blocked shop restricted while the payment is under analysis, then activates both', async () => {
     const trialSubscription = await seedTrialShop()
     await seedBlockedShop(otherShopId)

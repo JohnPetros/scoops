@@ -19,6 +19,7 @@ import { TELEMETRY } from '@/shared/provision/telemetry/sentry-telemetry-provide
 
 const ANALYSIS_RECHECK_INTERVAL = '1h'
 const ANALYSIS_RECHECK_LIMIT = 24
+const FINAL_EXPIRY_AFTER_FAILURE_STEP = 'expire-checkout-after-failure'
 
 export const billingCheckoutStartedEvent = eventType(BillingCheckoutStartedEvent._NAME, {
   schema: billingCheckoutStartedEventSchema,
@@ -59,22 +60,24 @@ export class ExpireBillingCheckoutJob extends InngestJob {
         triggers: [billingCheckoutStartedEvent],
       },
       async ({ event, step, runId }) => {
+        const { checkoutId } = event.data
+        const expire = async (check: number) => {
+          try {
+            return await step.run(`expire-checkout-${check}`, () =>
+              this.expire(checkoutId, check === ANALYSIS_RECHECK_LIMIT),
+            )
+          } catch (error) {
+            await step.run(FINAL_EXPIRY_AFTER_FAILURE_STEP, () =>
+              this.expire(checkoutId, check === ANALYSIS_RECHECK_LIMIT),
+            )
+            throw error
+          }
+        }
+
         await step.sleepUntil('wait-for-deadline', new Date(event.data.expiresAt))
 
         for (let check = 0; check <= ANALYSIS_RECHECK_LIMIT; check += 1) {
-          const { shouldRecheck } = await step.run(
-            `expire-checkout-${check}`,
-            async () => {
-              try {
-                return await this.useCase.execute({
-                  checkoutId: event.data.checkoutId,
-                  isFinalCheck: check === ANALYSIS_RECHECK_LIMIT,
-                })
-              } catch (error) {
-                throw this.toStepError(error)
-              }
-            },
-          )
+          const { shouldRecheck } = await expire(check)
 
           if (!shouldRecheck) break
 
@@ -84,6 +87,14 @@ export class ExpireBillingCheckoutJob extends InngestJob {
         this.recordSuccessfulRun(ExpireBillingCheckoutJob.ID, runId, event.ts)
       },
     )
+  }
+
+  private async expire(checkoutId: string, isFinalCheck: boolean) {
+    try {
+      return await this.useCase.execute({ checkoutId, isFinalCheck })
+    } catch (error) {
+      throw this.toStepError(error)
+    }
   }
 
   private toStepError(error: unknown): unknown {

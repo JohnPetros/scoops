@@ -305,7 +305,7 @@ describe('Expire Billing Checkout Job', () => {
     expect(fixture.asaasStub.requestsTo('DELETE /subscriptions/:id')).toHaveLength(1)
   })
 
-  it('ends the run without a retry and leaves the attempt unchanged when Asaas refuses the read-back', async () => {
+  it('runs the final expiry once more, then ends the run unchanged, when Asaas keeps refusing the read-back', async () => {
     const subscription = await seedTrialShop()
     const attempt = await seedPixAttempt({
       previousSubscriptionStatus: SubscriptionStatus.Trial,
@@ -315,12 +315,84 @@ describe('Expire Billing Checkout Job', () => {
     const run = await startDeadline(attempt)
 
     expect(run.status.toLowerCase()).toBe('failed')
-    expect(fixture.asaasStub.requestsTo(PAYMENT_READ_BACK)).toHaveLength(1)
+    expect(fixture.asaasStub.requestsTo(PAYMENT_READ_BACK)).toHaveLength(2)
     expect(fixture.asaasStub.requestsTo('DELETE /subscriptions/:id')).toHaveLength(0)
     await expect(findAttempt(attempt.id)).resolves.toEqual(attempt)
     await expect(fixture.subscriptions.findByEstablishmentId(shopId)).resolves.toEqual(
       subscription,
     )
+    await vi.waitFor(
+      () =>
+        expect(recordJobRun).toHaveBeenCalledWith({
+          functionId: ExpireBillingCheckoutJob.ID,
+          outcome: 'failure',
+          durationMs: expect.any(Number),
+        }),
+      { timeout: 30_000 },
+    )
+  })
+
+  it('still expires the attempt and restores the shop when the re-check fails for good and the final expiry succeeds', async () => {
+    await fixture.seedSubscription({
+      status: SubscriptionStatus.InitialPaymentPending,
+      trialStartedAt: undefined,
+      trialEndsAt: undefined,
+    })
+    const attempt = await seedPixAttempt({
+      previousSubscriptionStatus: SubscriptionStatus.Blocked,
+    })
+    readBackPixPayment('PENDING')
+    fixture.asaasStub.respondOnce(PAYMENT_READ_BACK, {
+      status: 400,
+      body: { errors: [{ code: 'invalid_object', description: 'Recusado pelo stub.' }] },
+    })
+
+    const run = await startDeadline(attempt)
+
+    expect(run.status.toLowerCase()).toBe('failed')
+    expect(fixture.asaasStub.requestsTo(PAYMENT_READ_BACK)).toHaveLength(2)
+    await expect(findAttempt(attempt.id)).resolves.toMatchObject({
+      status: BillingCheckoutStatus.Expired,
+    })
+    await expect(
+      fixture.subscriptions.findByEstablishmentId(shopId),
+    ).resolves.toMatchObject({ status: SubscriptionStatus.Blocked })
+    expect(
+      fixture.asaasStub.requestsTo('DELETE /subscriptions/:id').map(({ path }) => path),
+    ).toEqual(['/subscriptions/sub_pix_000001'])
+    await vi.waitFor(
+      () =>
+        expect(recordJobRun).toHaveBeenCalledWith({
+          functionId: ExpireBillingCheckoutJob.ID,
+          outcome: 'failure',
+          durationMs: expect.any(Number),
+        }),
+      { timeout: 30_000 },
+    )
+  })
+
+  it('keeps the attempt open when the re-check fails for good and the extra expiry finds the payment under analysis', async () => {
+    await seedTrialShop()
+    const attempt = await seedPixAttempt({
+      previousSubscriptionStatus: SubscriptionStatus.Trial,
+    })
+    readBackPixPayment('AWAITING_RISK_ANALYSIS')
+    fixture.asaasStub.respondOnce(PAYMENT_READ_BACK, {
+      status: 400,
+      body: { errors: [{ code: 'invalid_object', description: 'Recusado pelo stub.' }] },
+    })
+
+    const run = await startDeadline(attempt)
+
+    expect(run.status.toLowerCase()).toBe('failed')
+    expect(fixture.asaasStub.requestsTo(PAYMENT_READ_BACK)).toHaveLength(2)
+    await expect(findAttempt(attempt.id)).resolves.toMatchObject({
+      status: BillingCheckoutStatus.Open,
+    })
+    await expect(
+      fixture.subscriptions.findByEstablishmentId(shopId),
+    ).resolves.toMatchObject({ status: SubscriptionStatus.InitialPaymentPending })
+    expect(fixture.asaasStub.requestsTo('DELETE /subscriptions/:id')).toHaveLength(0)
     await vi.waitFor(
       () =>
         expect(recordJobRun).toHaveBeenCalledWith({
