@@ -86,3 +86,6 @@ export type IconName =
   | 'house'
   | 'loader'
   | 'lock-open'
+  | 'arrow-up-right'
+  | 'building-2'
+  | 'file-text'

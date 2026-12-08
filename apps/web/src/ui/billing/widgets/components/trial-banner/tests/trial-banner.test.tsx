@@ -7,8 +7,11 @@ import { TrialBanner } from '..'
 import { useTrialBanner } from '../use-trial-banner'
 
 vi.mock('@/ui/shared/widgets/components/anchor', () => ({
-  Anchor: ({ children, route, ...props }: AnchorProps) => (
-    <a href={ROUTES[route]} {...props}>
+  Anchor: ({ children, route, search, ...props }: AnchorProps) => (
+    <a
+      href={`${ROUTES[route]}${search ? `?${new URLSearchParams(search as Record<string, string>)}` : ''}`}
+      {...props}
+    >
       {children}
     </a>
   ),
@@ -39,11 +42,11 @@ describe('TrialBanner', () => {
     )
   })
 
-  it('links the subscribe action to the Subscription page', () => {
+  it('links the subscribe action to the Subscription page checkout entry', () => {
     render(<TrialBanner />)
 
     expect(screen.getByRole('link', { name: 'Assinar agora' }).getAttribute('href')).toBe(
-      ROUTES.subscription,
+      `${ROUTES.subscription}?checkout=start`,
     )
   })
 

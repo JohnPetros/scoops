@@ -1,7 +1,10 @@
+import type { Ref } from 'react'
+
 import { BLOCKED_FEATURES_LABEL } from '@/ui/billing/constants/billing-copy'
 import { Alert, AlertDescription, AlertTitle } from '@/ui/shadcn/alert'
 import { Icon, type IconName } from '@/ui/shared/widgets/components/icon'
 
+import { OpenCheckoutNotice, type OpenCheckoutNoticeProps } from '../open-checkout-notice'
 import { PlanCard } from '../plan-card'
 import { SubscribeAction } from '../subscribe-action'
 
@@ -13,21 +16,24 @@ const PAYMENT_NOTES: readonly { icon: IconName; label: string }[] = [
 
 export type BlockedViewProps = {
   monthlyPrice: string
-  notice: string
+  openCheckout?: OpenCheckoutNoticeProps
   planName: string
+  subscribeButtonRef?: Ref<HTMLButtonElement>
   title: string
   onSubscribe: () => void
 }
 
 export const BlockedView = ({
   monthlyPrice,
-  notice,
+  openCheckout,
   planName,
+  subscribeButtonRef,
   title,
   onSubscribe,
 }: BlockedViewProps) => {
   return (
     <>
+      {openCheckout ? <OpenCheckoutNotice {...openCheckout} /> : null}
       <Alert className='flex items-start gap-2.5 rounded-[14px] border-danger-border! bg-danger-bg px-4 py-4 sm:gap-3.5 sm:px-[18px]'>
         <span className='mt-0.5 flex shrink-0 items-center justify-center text-danger sm:mt-0 sm:size-9 sm:rounded-[10px] sm:bg-card'>
           <Icon className='size-4 sm:size-[18px]' name='lock' />
@@ -59,7 +65,9 @@ export const BlockedView = ({
                 O acesso volta em até 1 minuto depois que o pagamento for confirmado.
               </p>
             </div>
-            <SubscribeAction notice={notice} onSubscribe={onSubscribe} />
+            {openCheckout ? null : (
+              <SubscribeAction buttonRef={subscribeButtonRef} onSubscribe={onSubscribe} />
+            )}
           </>
         }
         eyebrow='PLANO DISPONÍVEL'

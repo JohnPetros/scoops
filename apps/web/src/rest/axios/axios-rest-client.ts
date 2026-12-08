@@ -9,11 +9,18 @@ import { request } from '@/rest/axios/utils'
 
 const REST_REQUEST_TIMEOUT_MS = 15_000
 
-export const AxiosRestClient = (baseUrl?: string): RestClient => {
+type AxiosRestClientOptions = {
+  withCredentials?: boolean
+}
+
+export const AxiosRestClient = (
+  baseUrl?: string,
+  { withCredentials = true }: AxiosRestClientOptions = {},
+): RestClient => {
   const client = axios.create({
     baseURL: baseUrl,
     timeout: REST_REQUEST_TIMEOUT_MS,
-    withCredentials: true,
+    withCredentials,
   })
 
   client.interceptors.response.use(undefined, (error: unknown) => {

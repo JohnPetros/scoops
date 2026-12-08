@@ -7,11 +7,12 @@ import { ROUTES, type RouteName } from '@/constants/routes'
 export type AnchorProps = Omit<ComponentPropsWithoutRef<'a'>, 'href'> & {
   route: RouteName
   params?: Record<string, string>
+  search?: Record<string, unknown>
 }
 
-export const Anchor = ({ children, params, route, ...props }: AnchorProps) => {
+export const Anchor = ({ children, params, route, search, ...props }: AnchorProps) => {
   return (
-    <Link params={params} to={ROUTES[route]} {...props}>
+    <Link params={params} search={search} to={ROUTES[route]} {...props}>
       {children}
     </Link>
   )

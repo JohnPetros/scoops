@@ -15,3 +15,11 @@ export function useNavigation() {
 
   return { navigateTo, navigateToPath }
 }
+
+export function useExternalNavigation() {
+  function navigateToExternalUrl(url: string) {
+    window.location.assign(url)
+  }
+
+  return { navigateToExternalUrl }
+}

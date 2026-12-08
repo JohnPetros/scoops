@@ -5,6 +5,7 @@ import { Icon, type IconName } from '@/ui/shared/widgets/components/icon'
 const TONE_CLASS_NAMES = {
   danger: 'bg-danger-soft text-danger',
   info: 'bg-info-soft text-info',
+  success: 'bg-success-soft text-success',
   warning: 'bg-warning-soft text-warning',
 } as const
 

@@ -1,3 +1,5 @@
+import { BillingLegalDocumentVersions } from '@scoops/core/billing/domain/structures'
+
 import { ROUTES } from '../../../src/constants/routes'
 import { expect, test } from '../../playwright'
 
@@ -110,22 +112,74 @@ test.describe('LegalDocumentPage', () => {
     await expect(page).toHaveURL(ROUTES.privacyPolicy)
   })
 
-  test('quotes the current paid price and revision of the Terms of Use', async ({
+  test('quotes the current paid price, contracting flow and revision of the Terms of Use', async ({
     page,
   }) => {
     await page.goto(ROUTES.termsOfUse)
     await expect(
-      page.getByText('Versão 0.2 — minuta · Atualizado em 4 de dezembro de 2026', {
+      page.getByText(
+        `Versão ${BillingLegalDocumentVersions.termsOfUse} · Atualizado em 7 de dezembro de 2026`,
+        { exact: true },
+      ),
+    ).toBeVisible()
+    await expect(
+      page.getByText('Versão 0.3 — minuta · Atualizado em 7 de dezembro de 2026', {
         exact: true,
       }),
     ).toBeVisible()
     const planSection = page.getByRole('article').locator('section', {
       has: page.getByRole('heading', { name: '3. Teste, plano e cobrança', exact: true }),
     })
+    await expect(planSection.locator('p')).toHaveCount(4)
     await expect(planSection).toContainText(
-      'Scoops Completo por R$ 99,90 por mês, com impostos inclusos, sem outras taxas',
+      'O plano Scoops Completo custa R$ 99,90 por mês, com impostos inclusos e sem outras taxas',
+    )
+    await expect(planSection).toContainText(
+      'O pagamento é feito por cartão de crédito ou Pix Automático em página segura do Asaas; o Scoops não recebe números de cartão, códigos de segurança nem credenciais bancárias.',
+    )
+    await expect(planSection).toContainText(
+      'Contratar durante o teste cobra a primeira mensalidade no mesmo dia. A assinatura só é ativada quando o Asaas confirma o pagamento',
+    )
+    await expect(planSection).toContainText(
+      'Recursos de assinatura ainda em implementação, como cancelamento e reembolso pela interface',
+    )
+    await expect(planSection).not.toContainText(
+      'Quando a contratação paga estiver disponível',
+    )
+    await expect(page.getByRole('article')).toContainText(
+      'O modelo de assinatura previsto permite cancelar a próxima renovação',
     )
     await expect(page.getByRole('article')).not.toContainText('79,90')
+  })
+
+  test('describes the paid contracting data and the Asaas processing in the Privacy Policy', async ({
+    page,
+  }) => {
+    await page.goto(ROUTES.privacyPolicy)
+    await expect(
+      page.getByText(
+        `Versão ${BillingLegalDocumentVersions.privacyPolicy} · Atualizado em 7 de dezembro de 2026`,
+        { exact: true },
+      ),
+    ).toBeVisible()
+    await expect(
+      page.getByText('Versão 0.2 — minuta · Atualizado em 7 de dezembro de 2026', {
+        exact: true,
+      }),
+    ).toBeVisible()
+    const article = page.getByRole('article')
+    await expect(article).toContainText(
+      'Contratação paga: titular, CPF/CNPJ, telefone, endereço, e-mail financeiro, referências do Asaas (cliente, assinatura, cobrança e forma de pagamento, como bandeira e últimos quatro dígitos do cartão) e evidências de aceite, incluindo versão dos documentos, usuário, data, horário e IP.',
+    )
+    await expect(article).not.toContainText('Na futura contratação paga')
+    await expect(article).not.toContainText('documentos fiscais da assinatura')
+    await expect(article).toContainText(
+      'O Asaas processa a cobrança da assinatura do Scoops. Para isso, recebe do Scoops os dados de faturamento do titular',
+    )
+    await expect(article).toContainText(
+      'coleta diretamente, em sua página segura, os dados do cartão ou a autorização do Pix Automático, que o Scoops não recebe.',
+    )
+    await expect(article).not.toContainText('Asaas é o fornecedor previsto')
   })
 
   for (const profile of ['manager', 'operator'] as const) {
