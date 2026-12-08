@@ -1,7 +1,7 @@
 ---
 title: Scoops Completo subscription checkout — plan
 spec: ./spec.md
-spec_revision: 2
+spec_revision: 3
 evaluation: ./evaluation.md
 status: in_progress
 updated_at: 2026-12-08
@@ -21,18 +21,18 @@ unassigned or a kebab-case <responsibility>-builder name. -->
 | --- | --- | --- | --- | --- | --- |
 | T1 | Core: Billing checkout domain (attempt entity, events, settlement strategy, structures) and port interfaces, with fakers and the telemetry port | core-billing-contracts-builder | none | completed | none |
 | T2 | Core: Billing use cases for billing data, checkout start, provider events, deadline and summary, with unit tests; the two replaced use cases removed | core-billing-use-cases-builder | T1 | completed | none |
-| T3 | Validation: billing-data, checkout, webhook, event, response, web form, route-search and Asaas environment schemas | validation-billing-schemas-builder | T1 | completed | none |
+| T3 | Validation: billing-data, checkout, webhook, event, response, web form, route-search and Asaas environment schemas | validation-billing-schemas-builder | T1 | completed | Review cycle of PR 89 (FND-40 to FND-51) |
 | T4 | Server persistence: four tables, repositories, mappers, migration, seeder and database wiring | server-billing-persistence-builder | T1 | completed | none |
 | T5 | Server provision: Asaas adapter, local Asaas stub, module fixture and provider-call telemetry | server-asaas-provider-builder | T1, T3 | completed | none |
-| T6 | Server REST: billing-data, checkout and webhook routes with guard, DTOs, summary extension, trust proxy, REST examples and controller tests | server-billing-rest-builder | T2, T3, T4, T5 | completed | none |
+| T6 | Server REST: billing-data, checkout and webhook routes with guard, DTOs, summary extension, trust proxy, REST examples and controller tests | server-billing-rest-builder | T2, T3, T4, T5 | completed | Review cycle of PR 89 (FND-40 to FND-51) |
 | T7 | Server messaging: apply-event and deadline jobs with their concurrency, registration and job tests | server-billing-jobs-builder | T2, T3, T4, T5 | completed | none |
-| T8 | Deploy configuration: Asaas environment example, CI and CD values, and the deploy environment check with its tests | deploy-asaas-config-builder | T3 | completed | none |
-| T9 | Web billing foundation: REST service, mappers, queries and actions, route search, navigation, copy, icons and anchor search support | web-billing-foundation-builder | T1, T3 | completed | none |
+| T8 | Deploy configuration: Asaas environment example, CI and CD values, and the deploy environment check with its tests | deploy-asaas-config-builder | T3 | completed | Review cycle of PR 89 (FND-40 to FND-51) |
+| T9 | Web billing foundation: REST service, mappers, queries and actions, route search, navigation, copy, icons and anchor search support | web-billing-foundation-builder | T1, T3 | completed | Review cycle of PR 89 (FND-40 to FND-51) |
 | T10 | Web dialogs: Billing Details and checkout summary dialogs with the shared billing-data and payment-method cards, with widget tests | web-billing-dialogs-builder | T1, T3, T9 | completed | none |
 | T11 | Web Subscription page: pending and active views, open-attempt notice, return messages, trial and blocked entry points and trial banner link, with widget tests | web-subscription-page-builder | T9, T10 | completed | none |
-| T12 | Web browser coverage: Playwright billing fixture and the Subscription page and trial banner suites | web-checkout-playwright-builder | T10, T11 | completed | none |
+| T12 | Web browser coverage: Playwright billing fixture and the Subscription page and trial banner suites | web-checkout-playwright-builder | T10, T11 | completed | Review cycle of PR 89 (FND-40 to FND-51) |
 | T13 | Web legal documents: Terms of Use and Privacy Policy wording and versions with their Playwright test | web-legal-documents-builder | T1 | completed | none |
-| T14 | Authority documents: this Spec, architecture and infrastructure documentation | Direct | none | completed | none |
+| T14 | Authority documents: this Spec, architecture and infrastructure documentation | Direct | none | completed | Review cycle of PR 89 (FND-40 to FND-51) |
 | T15 | Web and core: CEP address lookup (FR-18) with its service, mapper, schema, context entry and hook tests | Direct | T1, T3, T9 | completed | Added by Spec revision 2 |
 
 ## Progress
@@ -50,7 +50,9 @@ unassigned or a kebab-case <responsibility>-builder name. -->
 | `packages/core/src/billing/domain/events/billing-provider-event-received-event.ts` | Create | T1 | FR-07, FR-08, AC-24 | completed | none |
 | `packages/core/src/billing/domain/events/index.ts` | Modify | T1 | FR-07, AC-24 | completed | none |
 | `packages/core/src/billing/domain/strategies/billing-checkout-settlement-strategy.ts` | Create | T1 | FR-08, FR-09, AC-27, AC-28, AC-29, AC-30, AC-31, AC-35 | completed | none |
-| `packages/core/src/billing/domain/strategies/index.ts` | Modify | T1 | FR-08, AC-27 | completed | none |
+| `packages/core/src/billing/domain/strategies/automatic-pix-activation-strategy.ts` | Create | T1 | FR-08, FR-09, AC-28, AC-32 | completed | Review cycle of PR 89: FND-43 |
+| `packages/core/src/billing/domain/strategies/automatic-pix-authorization-strategy.ts` | Create | T1 | FR-08, FR-09, AC-28, AC-32 | completed | Review cycle of PR 89: FND-43 |
+| `packages/core/src/billing/domain/strategies/index.ts` | Modify | T1 | FR-08, FR-09, AC-27, AC-32 | completed | Review cycle of PR 89: FND-43 |
 | `packages/core/src/billing/domain/structures/billing-checkout-status.ts` | Create | T1 | FR-06, AC-17 | completed | none |
 | `packages/core/src/billing/domain/structures/brazilian-state.ts` | Create | T1 | FR-01, AC-02 | completed | none |
 | `packages/core/src/billing/domain/structures/billing-legal-document-versions.ts` | Create | T1 | FR-04, FR-16, AC-12, AC-44 | completed | none |
@@ -115,20 +117,21 @@ unassigned or a kebab-case <responsibility>-builder name. -->
 | `packages/validation/src/billing/postal-code-lookup-response-schema.ts` | Create | T15 | FR-18, AC-48 | completed | none |
 | `packages/validation/src/web/billing-details-form-schema.ts` | Create | T3 | FR-01, AC-02 | completed | none |
 | `packages/validation/src/web/subscription-search-schema.ts` | Create | T3 | FR-10, AC-36, AC-38 | completed | none |
-| `packages/validation/src/environment/server-env-schema.ts` | Modify | T3 | FR-17, AC-45 | completed | none |
+| `packages/validation/src/environment/server-env-schema.ts` | Modify | T3 | FR-04, FR-17, AC-45, AC-46 | completed | Review cycle of PR 89: FND-48 |
 | `packages/validation/src/index.ts` | Modify | T3 | FR-01, AC-02 | completed | none |
 
 ### apps/server
 
 | Path | Change | Task | FR/AC | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `apps/server/.env.example` | Modify | T8 | FR-17, AC-45 | completed | none |
+| `apps/server/.env.example` | Modify | T8 | FR-04, FR-17, AC-45, AC-46 | completed | Review cycle of PR 89: FND-48 |
 | `apps/server/rest-client/billing/subscriptions.rest` | Modify | T6 | FR-05, AC-13 | completed | none |
 | `apps/server/rest-client/billing/billing-profile.rest` | Create | T6 | FR-01, AC-01 | completed | none |
 | `apps/server/rest-client/billing/billing-webhooks.rest` | Create | T6 | FR-07, AC-24 | completed | none |
-| `apps/server/src/app.ts` | Modify | T6 | FR-17, AC-46 | completed | none |
+| `apps/server/src/app.ts` | Modify | T6 | FR-04, FR-17, AC-46 | completed | Review cycle of PR 89: FND-48 |
+| `apps/server/src/main.ts` | Modify | T6 | FR-04, FR-17, AC-46 | completed | Review cycle of PR 89: FND-48 |
 | `apps/server/src/app.module.ts` | Modify | T7 | FR-08, FR-09, AC-27, AC-35 | completed | none |
-| `apps/server/src/shared/rest/tests/rest-fixture.ts` | Modify | T6 | FR-17, AC-46 | completed | none |
+| `apps/server/src/shared/rest/tests/rest-fixture.ts` | Modify | T6 | FR-04, FR-17, AC-46 | completed | Review cycle of PR 89: FND-48 |
 | `apps/server/src/shared/provision/telemetry/sentry-telemetry-provider.ts` | Modify | T5 | FR-17, AC-16 | completed | none |
 | `apps/server/src/shared/database/drizzle/migrations/0033_billing_checkout.sql` | Generate | T4 | FR-01, FR-06, FR-07, AC-03, AC-19, AC-25 | completed | none |
 | `apps/server/src/shared/database/drizzle/migrations/meta/0033_snapshot.json` | Generate | T4 | FR-06, AC-19 | completed | none |
@@ -217,7 +220,7 @@ unassigned or a kebab-case <responsibility>-builder name. -->
 | `apps/web/src/rest/mappers/billing/index.ts` | Modify | T9 | FR-02, AC-06 | completed | none |
 | `apps/web/src/ui/billing/hooks/use-billing-profile-query.ts` | Create | T9 | FR-01, FR-02, AC-01 | completed | none |
 | `apps/web/src/ui/billing/hooks/use-save-billing-profile-action.ts` | Create | T9 | FR-01, FR-02, AC-07 | completed | none |
-| `apps/web/src/ui/billing/hooks/use-start-billing-checkout-action.ts` | Create | T9 | FR-05, AC-13, AC-16 | completed | none |
+| `apps/web/src/ui/billing/hooks/use-start-billing-checkout-action.ts` | Create | T9 | FR-05, AC-13, AC-16, AC-49 | completed | Review cycle of PR 89: FND-50 |
 | `apps/web/src/ui/billing/hooks/ensure-billing-response.ts` | Create | T9 | FR-05, AC-16 | completed | none |
 | `apps/web/src/ui/billing/hooks/use-subscription-summary-query.ts` | Modify | T9 | FR-10, AC-36 | completed | none |
 | `apps/web/src/ui/billing/constants/billing-copy.ts` | Modify | T9 | FR-03, FR-10, AC-08, AC-36 | completed | none |
@@ -292,7 +295,7 @@ unassigned or a kebab-case <responsibility>-builder name. -->
 | `apps/web/src/ui/identity/widgets/pages/legal-document-page/content/terms-of-use.ts` | Modify | T13 | FR-16, AC-44 | completed | none |
 | `apps/web/src/ui/identity/widgets/pages/legal-document-page/content/privacy-policy.ts` | Modify | T13 | FR-16, AC-44 | completed | none |
 | `apps/web/tests/fixtures/billing-module-fixture.ts` | Modify | T12 | FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, AC-01 | completed | none |
-| `apps/web/tests/billing/pages/subscription.page.test.ts` | Modify | T12 | FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07, AC-08, AC-09, AC-10, AC-11, AC-12, AC-13, AC-14, AC-15, AC-16, AC-17, AC-18, AC-19, AC-20, AC-21, AC-22, AC-23, AC-24, AC-25, AC-26, AC-27, AC-28, AC-29, AC-30, AC-31, AC-32, AC-33, AC-34, AC-35, AC-36, AC-37, AC-38, AC-39, AC-40, AC-41, AC-42, AC-43 | completed | none |
+| `apps/web/tests/billing/pages/subscription.page.test.ts` | Modify | T12 | FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, AC-01, AC-02, AC-03, AC-04, AC-05, AC-06, AC-07, AC-08, AC-09, AC-10, AC-11, AC-12, AC-13, AC-14, AC-15, AC-16, AC-17, AC-18, AC-19, AC-20, AC-21, AC-22, AC-23, AC-24, AC-25, AC-26, AC-27, AC-28, AC-29, AC-30, AC-31, AC-32, AC-33, AC-34, AC-35, AC-36, AC-37, AC-38, AC-39, AC-40, AC-41, AC-42, AC-43, AC-49 | completed | Review cycle of PR 89: FND-40, FND-50 |
 | `apps/web/tests/billing/layouts/trial-banner.layout.test.ts` | Modify | T12 | FR-03, AC-11 | completed | none |
 | `apps/web/tests/identity/pages/legal-document.page.test.ts` | Modify | T13 | FR-16, AC-44 | completed | none |
 
@@ -301,12 +304,15 @@ unassigned or a kebab-case <responsibility>-builder name. -->
 | Path | Change | Task | FR/AC | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `documentation/features/billing/scoops-completo-checkout/spec.md` | Create | T14 | FR-01, AC-01 | completed | none |
-| `documentation/infrastructure.md` | Modify | T14 | FR-17, AC-45 | completed | none |
+| `documentation/infrastructure.md` | Modify | T14 | FR-17, AC-45, AC-46 | completed | Review cycle of PR 89: FND-48 |
 | `documentation/architecture.md` | Modify | T14 | FR-07, AC-22 | completed | none |
+| `documentation/rules/ui-layer-rules.md` | Modify | T14 | FR-18, AC-48 | completed | Review cycle of PR 89: FND-41 |
+| `documentation/rules/rest-layer-rules.md` | Modify | T14 | FR-18, AC-48 | completed | Review cycle of PR 89: FND-41 |
+| `documentation/rules/provision-layer-rules.md` | Modify | T14 | FR-18, AC-48 | completed | Review cycle of PR 89: FND-41 |
 | `.github/workflows/server-app-ci.yml` | Modify | T8 | FR-17, AC-45 | completed | none |
 | `.github/workflows/server-app-cd.yml` | Modify | T8 | FR-17, AC-45 | completed | none |
 | `scripts/validate-deploy-env.mjs` | Modify | T8 | FR-17, AC-45 | completed | none |
-| `scripts/tests/validate-deploy-env.test.mjs` | Modify | T8 | FR-17, AC-45 | completed | none |
+| `scripts/tests/validate-deploy-env.test.mjs` | Modify | T8 | FR-17, AC-45, AC-46 | completed | Review cycle of PR 89: FND-48 |
 
 ## Criteria without a contracted path
 
