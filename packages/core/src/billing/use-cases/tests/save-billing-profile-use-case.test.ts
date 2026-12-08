@@ -122,12 +122,35 @@ describe('Save Billing Profile Use Case', () => {
       profiles.replace.mock.invocationCallOrder[0] as number,
     )
     expect(profiles.replace).toHaveBeenCalledExactlyOnceWith('establishment-id', changes)
+    expect(subscriptions.replace).not.toHaveBeenCalled()
+  })
+
+  it('stores the new Asaas customer id when Asaas recreated the customer', async () => {
+    subscriptions.findByEstablishmentId.mockResolvedValue(
+      SubscriptionFaker.fake({ establishmentId, providerCustomerId: 'cus_stale' }),
+    )
+    billingProvider.saveCustomer.mockResolvedValue('cus_recreated')
+
+    await useCase.execute(request)
+
+    expect(billingProvider.saveCustomer).toHaveBeenCalledExactlyOnceWith(
+      providerCustomer,
+      'cus_stale',
+    )
+    expect(subscriptions.replace).toHaveBeenCalledExactlyOnceWith('establishment-id', {
+      providerCustomerId: 'cus_recreated',
+    })
+    expect(billingProvider.saveCustomer.mock.invocationCallOrder[0]).toBeLessThan(
+      subscriptions.replace.mock.invocationCallOrder[0] as number,
+    )
+    expect(profiles.add).toHaveBeenCalledExactlyOnceWith(request)
   })
 
   it('updates the Asaas customer before it adds a profile', async () => {
     subscriptions.findByEstablishmentId.mockResolvedValue(
       SubscriptionFaker.fake({ establishmentId, providerCustomerId: 'cus_123' }),
     )
+    billingProvider.saveCustomer.mockResolvedValue('cus_123')
 
     await useCase.execute(request)
 
@@ -150,6 +173,7 @@ describe('Save Billing Profile Use Case', () => {
 
     expect(profiles.add).not.toHaveBeenCalled()
     expect(profiles.replace).not.toHaveBeenCalled()
+    expect(subscriptions.replace).not.toHaveBeenCalled()
     expect(profiles.findByEstablishmentId).not.toHaveBeenCalled()
   })
 })

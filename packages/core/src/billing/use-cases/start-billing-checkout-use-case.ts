@@ -90,7 +90,7 @@ export class StartBillingCheckoutUseCase implements UseCase<Request, Response> {
       now,
     )
 
-    await this.storeSession(checkout, providerCustomerId, session)
+    await this.storeSession(checkout, providerCustomerId, session, now)
 
     return { checkoutUrl: session.url }
   }
@@ -249,24 +249,61 @@ export class StartBillingCheckoutUseCase implements UseCase<Request, Response> {
     }
   }
 
-  private storeSession(
+  private async storeSession(
     checkout: BillingCheckout,
     providerCustomerId: string,
     session: CheckoutSession,
+    now: Date,
   ): Promise<void> {
-    return this.database.run(
-      async ({ billingCheckoutsRepository, subscriptionsRepository }) => {
-        await billingCheckoutsRepository.replace(checkout.id, {
-          url: session.url,
-          providerCheckoutId: session.providerCheckoutId,
-          providerSubscriptionId: session.providerSubscriptionId,
-          providerPaymentId: session.providerPaymentId,
-        })
-        await subscriptionsRepository.replace(checkout.establishmentId, {
-          providerCustomerId,
-        })
-      },
+    try {
+      await this.database.run(
+        async ({ billingCheckoutsRepository, subscriptionsRepository }) => {
+          await billingCheckoutsRepository.replace(checkout.id, {
+            url: session.url,
+            providerCheckoutId: session.providerCheckoutId,
+            providerSubscriptionId: session.providerSubscriptionId,
+            providerPaymentId: session.providerPaymentId,
+          })
+          await subscriptionsRepository.replace(checkout.establishmentId, {
+            providerCustomerId,
+          })
+        },
+      )
+    } catch (error) {
+      await this.discardSession(checkout, session, now)
+
+      throw error
+    }
+  }
+
+  private async discardSession(
+    checkout: BillingCheckout,
+    session: CheckoutSession,
+    now: Date,
+  ): Promise<void> {
+    const closedAs = await this.ignoreFailure(() =>
+      this.closeAsCancelled(checkout.id, now),
     )
+
+    if (closedAs === BillingCheckoutStatus.Paid) return
+
+    await this.ignoreFailure(() =>
+      this.billingProvider.cancelCheckout({
+        ...checkout,
+        url: session.url,
+        providerCheckoutId: session.providerCheckoutId,
+        providerSubscriptionId: session.providerSubscriptionId,
+        providerPaymentId: session.providerPaymentId,
+      }),
+    )
+  }
+
+  private ignoreFailure<Result>(
+    operation: () => Promise<Result>,
+  ): Promise<Result | undefined> {
+    return Promise.resolve()
+      .then(operation)
+      .catch(() => undefined)
   }
 
   private closeAsCancelled(

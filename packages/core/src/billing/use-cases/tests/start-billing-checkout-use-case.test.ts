@@ -643,4 +643,140 @@ describe('Start Billing Checkout Use Case', () => {
       )
     })
   })
+
+  describe('when saving the Asaas session fails', () => {
+    const session = {
+      url: 'https://asaas.example/invoice/pay_1',
+      providerCheckoutId: 'chk_new',
+      providerSubscriptionId: 'sub_1',
+      providerPaymentId: 'pay_1',
+    }
+    const stored = { ...session }
+
+    beforeEach(() => {
+      billingProvider.createCheckout.mockResolvedValue(session)
+    })
+
+    it.each([
+      ['the attempt', () => checkouts.replace],
+      ['the customer of the shop', () => subscriptions.replace],
+    ])(
+      'closes the attempt as cancelled, cancels the Asaas checkout and rethrows the original error when saving %s fails',
+      async (_, failingStep) => {
+        const failure = new Error('connection lost')
+        failingStep().mockRejectedValueOnce(failure)
+
+        await expect(useCase.execute(request)).rejects.toBe(failure)
+
+        expect(checkouts.replace).toHaveBeenCalledTimes(2)
+        expect(checkouts.replace).toHaveBeenNthCalledWith(1, 'new-checkout-id', stored)
+        expect(checkouts.replace).toHaveBeenNthCalledWith(
+          2,
+          'new-checkout-id',
+          cancelledAtNow,
+        )
+        expect(billingProvider.cancelCheckout).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            id: 'new-checkout-id',
+            establishmentId: 'establishment-id',
+            paymentMethod: 'card',
+            ...stored,
+          }),
+        )
+      },
+    )
+
+    it('cancels an Automatic Pix subscription by the ids Asaas returned', async () => {
+      checkouts.replace.mockRejectedValueOnce(new Error('connection lost'))
+
+      await expect(
+        useCase.execute({ ...request, paymentMethod: 'automatic-pix' }),
+      ).rejects.toThrow('connection lost')
+
+      expect(billingProvider.cancelCheckout).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          paymentMethod: 'automatic-pix',
+          providerSubscriptionId: 'sub_1',
+          providerPaymentId: 'pay_1',
+        }),
+      )
+    })
+
+    it('rethrows the original error when the Asaas cancellation fails too', async () => {
+      const failure = new Error('connection lost')
+      checkouts.replace.mockRejectedValueOnce(failure)
+      billingProvider.cancelCheckout.mockRejectedValue(new ServiceUnavailableError())
+
+      await expect(useCase.execute(request)).rejects.toBe(failure)
+
+      expect(checkouts.replace).toHaveBeenLastCalledWith(
+        'new-checkout-id',
+        cancelledAtNow,
+      )
+    })
+
+    it('still cancels the Asaas checkout and rethrows the original error when closing the attempt fails too', async () => {
+      const failure = new Error('connection lost')
+      checkouts.replace.mockRejectedValueOnce(failure)
+      checkouts.findById.mockRejectedValue(new Error('database down'))
+
+      await expect(useCase.execute(request)).rejects.toBe(failure)
+
+      expect(billingProvider.cancelCheckout).toHaveBeenCalledOnce()
+    })
+
+    it('does not cancel at Asaas an attempt that was paid in the meantime', async () => {
+      const failure = new Error('connection lost')
+      checkouts.replace.mockRejectedValueOnce(failure)
+      checkouts.findById.mockResolvedValue(
+        openCheckout({ id: 'new-checkout-id', status: 'paid', settledAt: NOW }),
+      )
+
+      await expect(useCase.execute(request)).rejects.toBe(failure)
+
+      expect(checkouts.replace).toHaveBeenCalledOnce()
+      expect(billingProvider.cancelCheckout).not.toHaveBeenCalled()
+    })
+
+    it('leaves no open attempt, so the next request opens a new one', async () => {
+      const attempts = new Map<string, ReturnType<typeof openCheckout>>()
+      checkouts.add.mockImplementation(async (input) => {
+        const attempt = openCheckout({
+          ...input,
+          id: `checkout-${attempts.size + 1}`,
+          url: undefined,
+        })
+        attempts.set(attempt.id, attempt)
+
+        return attempt
+      })
+      checkouts.findById.mockImplementation(async (id) => attempts.get(id))
+      checkouts.findOpenByEstablishmentId.mockImplementation(async () =>
+        [...attempts.values()].find(({ status }) => status === 'open'),
+      )
+      checkouts.replace.mockImplementation(async (id, changes) => {
+        const attempt = attempts.get(id)
+        if (attempt) attempts.set(id, { ...attempt, ...changes })
+        return undefined as never
+      })
+      subscriptions.replace.mockRejectedValueOnce(new Error('connection lost'))
+
+      await expect(useCase.execute(request)).rejects.toThrow('connection lost')
+
+      expect([...attempts.values()].map(({ status }) => status)).toEqual(['cancelled'])
+      expect(
+        await checkouts.findOpenByEstablishmentId('establishment-id'),
+      ).toBeUndefined()
+
+      await expect(useCase.execute(request)).resolves.toEqual({
+        checkoutUrl: session.url,
+      })
+
+      expect([...attempts.values()].map(({ status }) => status)).toEqual([
+        'cancelled',
+        'open',
+      ])
+      expect(billingProvider.createCheckout).toHaveBeenCalledTimes(2)
+    })
+  })
 })

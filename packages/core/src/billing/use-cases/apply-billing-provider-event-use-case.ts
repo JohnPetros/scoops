@@ -1,6 +1,8 @@
 import type { BillingCheckout } from '#billing/domain/entities/billing-checkout.ts'
 import type { Subscription } from '#billing/domain/entities/subscription.ts'
 import type { BillingProviderEventReceivedEvent } from '#billing/domain/events/billing-provider-event-received-event.ts'
+import { AutomaticPixActivationStrategy } from '#billing/domain/strategies/automatic-pix-activation-strategy.ts'
+import { AutomaticPixAuthorizationStrategy } from '#billing/domain/strategies/automatic-pix-authorization-strategy.ts'
 import { BillingCheckoutSettlementStrategy } from '#billing/domain/strategies/billing-checkout-settlement-strategy.ts'
 import { BillingCheckoutStatus } from '#billing/domain/structures/billing-checkout-status.ts'
 import { BillingProviderEventType } from '#billing/domain/structures/billing-provider-event-type.ts'
@@ -21,8 +23,14 @@ type Context = {
 
 type Settlement = ReturnType<BillingCheckoutSettlementStrategy['execute']>
 
+type AuthorizationOutcome = Parameters<
+  AutomaticPixAuthorizationStrategy['execute']
+>[0]['outcome']
+
 export class ApplyBillingProviderEventUseCase implements UseCase<Request, void> {
   private readonly settlement = new BillingCheckoutSettlementStrategy()
+  private readonly activation = new AutomaticPixActivationStrategy()
+  private readonly authorization = new AutomaticPixAuthorizationStrategy()
 
   constructor(
     private readonly database: BillingDatabase,
@@ -41,20 +49,55 @@ export class ApplyBillingProviderEventUseCase implements UseCase<Request, void> 
 
     const { checkout, subscription } = context
     const payment = await this.billingProvider.findCheckoutPayment(checkout)
-    const settlement = this.settlement.execute({
+    const settlement = await this.withAuthorization(
       checkout,
-      subscription,
-      payment,
-      cause: this.getCause(request),
-      closedAs: this.getClosedAs(request),
-      now: this.datetimeProvider.now(),
-    })
+      this.settlement.execute({
+        checkout,
+        subscription,
+        payment,
+        cause: this.getCause(request),
+        closedAs: this.getClosedAs(request),
+        now: this.datetimeProvider.now(),
+      }),
+    )
 
     if (settlement.shouldCancelAtProvider) {
       await this.billingProvider.cancelCheckout(checkout)
     }
 
     await this.applySettlement(checkout, settlement)
+  }
+
+  private async withAuthorization(
+    checkout: BillingCheckout,
+    settlement: Settlement,
+  ): Promise<Settlement> {
+    const providerSubscriptionId = this.activation.execute({ checkout, settlement })
+
+    if (!providerSubscriptionId) return settlement
+
+    const result = this.authorization.execute({
+      settlement,
+      outcome: await this.readAuthorization(providerSubscriptionId),
+    })
+
+    if (result.shouldRetry) throw result.failure
+
+    return result.settlement
+  }
+
+  private async readAuthorization(
+    providerSubscriptionId: string,
+  ): Promise<AuthorizationOutcome> {
+    try {
+      return {
+        hasFailed: false,
+        authorization:
+          await this.billingProvider.findPaymentMethod(providerSubscriptionId),
+      }
+    } catch (failure) {
+      return { hasFailed: true, failure }
+    }
   }
 
   private async applyPixAuthorization(request: Request): Promise<void> {

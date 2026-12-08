@@ -180,41 +180,211 @@ describe('Apply Billing Provider Event Use Case', () => {
       expect(billingProvider.cancelCheckout).not.toHaveBeenCalled()
     })
 
-    it('reactivates a blocked shop from a confirmed Automatic Pix payment with a pending authorization', async () => {
-      const checkout = checkoutOf({
-        paymentMethod: 'automatic-pix',
-        previousSubscriptionStatus: 'blocked',
-        providerSubscriptionId: 'sub_1',
-        providerPaymentId: 'pay_1',
-      })
-      givenOpenCheckout(
-        checkout,
-        subscriptionOf({ status: 'blocked', trialEndsAt: undefined }),
-        {
-          status: 'confirmed',
-          providerPaymentId: 'pay_1',
+    describe('Automatic Pix activation', () => {
+      const pixAttempt = () =>
+        checkoutOf({
+          paymentMethod: 'automatic-pix',
+          previousSubscriptionStatus: 'blocked',
           providerSubscriptionId: 'sub_1',
+          providerPaymentId: 'pay_1',
+        })
+      const blockedShop = () =>
+        subscriptionOf({ status: 'blocked', trialEndsAt: undefined })
+      const pixPayment: BillingProviderPayment = {
+        status: 'confirmed',
+        providerPaymentId: 'pay_1',
+        providerSubscriptionId: 'sub_1',
+        confirmedAt: CONFIRMED_AT,
+        nextDueDate: NEXT_DUE_DATE,
+        paymentMethod: { type: 'automatic-pix', status: 'pending' },
+      }
+
+      function expectActivatedWith(paymentMethod: PaymentMethodSnapshot) {
+        expect(subscriptions.replace).toHaveBeenCalledExactlyOnceWith(
+          'establishment-id',
+          {
+            status: 'active',
+            currentPeriodStartedAt: CONFIRMED_AT,
+            currentPeriodEndsAt: NEXT_DUE_DATE,
+            paymentMethod,
+            providerSubscriptionId: 'sub_1',
+          },
+        )
+        expect(checkouts.replace).toHaveBeenCalledExactlyOnceWith(
+          'checkout-id',
+          expect.objectContaining({ status: 'paid' }),
+        )
+      }
+
+      it('reactivates a blocked shop from a confirmed payment with a pending authorization', async () => {
+        givenOpenCheckout(pixAttempt(), blockedShop(), pixPayment)
+        billingProvider.findPaymentMethod.mockResolvedValue({
+          type: 'automatic-pix',
+          status: 'pending',
+        })
+
+        await useCase.execute(receivedEvent())
+
+        expect(billingProvider.findPaymentMethod).toHaveBeenCalledExactlyOnceWith('sub_1')
+        expectActivatedWith({ type: 'automatic-pix', status: 'pending' })
+        expect(events.add).toHaveBeenCalledExactlyOnceWith(
+          new SubscriptionReactivatedEvent({
+            subscriptionId: 'subscription-id',
+            establishmentId: 'establishment-id',
+            status: 'active',
+          }),
+        )
+      })
+
+      it('stores an authorization that was already active when the first payment is confirmed', async () => {
+        givenOpenCheckout(pixAttempt(), blockedShop(), pixPayment)
+        billingProvider.findPaymentMethod.mockResolvedValue({
+          type: 'automatic-pix',
+          status: 'active',
+        })
+
+        await useCase.execute(receivedEvent())
+
+        expectActivatedWith({ type: 'automatic-pix', status: 'active' })
+        expect(events.add).toHaveBeenCalledExactlyOnceWith(
+          expect.any(SubscriptionReactivatedEvent),
+        )
+      })
+
+      it('reads the authorization with the Asaas subscription stored on the attempt', async () => {
+        givenOpenCheckout(pixAttempt(), blockedShop(), {
+          status: 'confirmed',
           confirmedAt: CONFIRMED_AT,
           nextDueDate: NEXT_DUE_DATE,
+        })
+        billingProvider.findPaymentMethod.mockResolvedValue({
+          type: 'automatic-pix',
+          status: 'active',
+        })
+
+        await useCase.execute(receivedEvent())
+
+        expect(billingProvider.findPaymentMethod).toHaveBeenCalledExactlyOnceWith('sub_1')
+      })
+
+      it('reads the authorization outside any transaction and after the payment read-back', async () => {
+        givenOpenCheckout(pixAttempt(), blockedShop(), pixPayment)
+        billingProvider.findPaymentMethod.mockResolvedValue({
+          type: 'automatic-pix',
+          status: 'active',
+        })
+
+        await useCase.execute(receivedEvent())
+
+        expect(providerCallsInsideTransaction).toEqual([])
+        expect(
+          billingProvider.findCheckoutPayment.mock.invocationCallOrder[0],
+        ).toBeLessThan(billingProvider.findPaymentMethod.mock.invocationCallOrder[0])
+        expect(
+          billingProvider.findPaymentMethod.mock.invocationCallOrder[0],
+        ).toBeLessThan(subscriptions.replace.mock.invocationCallOrder[0])
+      })
+
+      it('keeps the method pending and activates when Asaas has no authorization yet', async () => {
+        givenOpenCheckout(pixAttempt(), blockedShop(), pixPayment)
+        billingProvider.findPaymentMethod.mockResolvedValue(undefined)
+
+        await useCase.execute(receivedEvent())
+
+        expectActivatedWith({ type: 'automatic-pix', status: 'pending' })
+        expect(events.add).toHaveBeenCalledOnce()
+      })
+
+      it('keeps the method pending and activates when Asaas refuses the authorization read', async () => {
+        givenOpenCheckout(pixAttempt(), blockedShop(), pixPayment)
+        billingProvider.findPaymentMethod.mockRejectedValue(
+          new BadRequestError('O Asaas não aceitou esses dados.'),
+        )
+
+        await useCase.execute(receivedEvent())
+
+        expectActivatedWith({ type: 'automatic-pix', status: 'pending' })
+        expect(events.add).toHaveBeenCalledOnce()
+      })
+
+      it('fails without changes while Asaas is unavailable and activates with the authorization on the retry', async () => {
+        const failure = new ServiceUnavailableError()
+        givenOpenCheckout(pixAttempt(), blockedShop(), pixPayment)
+        billingProvider.findPaymentMethod
+          .mockRejectedValueOnce(failure)
+          .mockResolvedValueOnce({ type: 'automatic-pix', status: 'active' })
+
+        await expect(useCase.execute(receivedEvent())).rejects.toBe(failure)
+
+        expect(checkouts.replace).not.toHaveBeenCalled()
+        expect(subscriptions.replace).not.toHaveBeenCalled()
+        expect(events.add).not.toHaveBeenCalled()
+
+        await useCase.execute(receivedEvent())
+
+        expectActivatedWith({ type: 'automatic-pix', status: 'active' })
+        expect(events.add).toHaveBeenCalledOnce()
+      })
+
+      it('fails without changes when the authorization read breaks unexpectedly', async () => {
+        const failure = new Error('connection reset')
+        givenOpenCheckout(pixAttempt(), blockedShop(), pixPayment)
+        billingProvider.findPaymentMethod.mockRejectedValue(failure)
+
+        await expect(useCase.execute(receivedEvent())).rejects.toBe(failure)
+
+        expect(checkouts.replace).not.toHaveBeenCalled()
+        expect(subscriptions.replace).not.toHaveBeenCalled()
+        expect(events.add).not.toHaveBeenCalled()
+      })
+
+      it('does not read the authorization when no Asaas subscription is known', async () => {
+        givenOpenCheckout(
+          checkoutOf({
+            paymentMethod: 'automatic-pix',
+            providerSubscriptionId: undefined,
+          }),
+          blockedShop(),
+          { status: 'confirmed', confirmedAt: CONFIRMED_AT },
+        )
+
+        await useCase.execute(receivedEvent())
+
+        expect(billingProvider.findPaymentMethod).not.toHaveBeenCalled()
+        expect(subscriptions.replace).toHaveBeenCalledExactlyOnceWith(
+          'establishment-id',
+          expect.objectContaining({
+            paymentMethod: { type: 'automatic-pix', status: 'pending' },
+          }),
+        )
+      })
+
+      it.each([
+        ['under risk analysis', { status: 'under-risk-analysis' }],
+        ['declined', { status: 'declined' }],
+        ['still pending', { status: 'pending' }],
+      ] as const)(
+        'does not read the authorization while the payment is %s',
+        async (_, payment) => {
+          givenOpenCheckout(pixAttempt(), blockedShop(), payment)
+
+          await useCase.execute(receivedEvent())
+
+          expect(billingProvider.findPaymentMethod).not.toHaveBeenCalled()
         },
+      )
+    })
+
+    it('does not read an Automatic Pix authorization for a card activation', async () => {
+      givenOpenCheckout(
+        checkoutOf({ providerSubscriptionId: 'sub_1' }),
+        subscriptionOf(),
+        confirmed,
       )
 
       await useCase.execute(receivedEvent())
 
-      expect(subscriptions.replace).toHaveBeenCalledExactlyOnceWith('establishment-id', {
-        status: 'active',
-        currentPeriodStartedAt: CONFIRMED_AT,
-        currentPeriodEndsAt: NEXT_DUE_DATE,
-        paymentMethod: { type: 'automatic-pix', status: 'pending' },
-        providerSubscriptionId: 'sub_1',
-      })
-      expect(events.add).toHaveBeenCalledExactlyOnceWith(
-        new SubscriptionReactivatedEvent({
-          subscriptionId: 'subscription-id',
-          establishmentId: 'establishment-id',
-          status: 'active',
-        }),
-      )
+      expect(billingProvider.findPaymentMethod).not.toHaveBeenCalled()
     })
 
     it('stores a card payment method as active when Asaas gives no card data', async () => {

@@ -23,27 +23,32 @@ export class SaveBillingProfileUseCase implements UseCase<Request, BillingProfil
 
   async execute(request: Request): Promise<BillingProfile> {
     const { establishmentId, ...fields } = request
+    const providerCustomerId = await this.syncProviderCustomer(request)
 
-    await this.syncProviderCustomer(request)
+    return this.database.run(
+      async ({ billingProfilesRepository, subscriptionsRepository }) => {
+        if (providerCustomerId) {
+          await subscriptionsRepository.replace(establishmentId, { providerCustomerId })
+        }
 
-    return this.database.run(async ({ billingProfilesRepository }) => {
-      const profile =
-        await billingProfilesRepository.findByEstablishmentId(establishmentId)
+        const profile =
+          await billingProfilesRepository.findByEstablishmentId(establishmentId)
 
-      if (!profile) return billingProfilesRepository.add({ establishmentId, ...fields })
+        if (!profile) return billingProfilesRepository.add({ establishmentId, ...fields })
 
-      return billingProfilesRepository.replace(establishmentId, fields)
-    })
+        return billingProfilesRepository.replace(establishmentId, fields)
+      },
+    )
   }
 
-  private async syncProviderCustomer(request: Request): Promise<void> {
+  private async syncProviderCustomer(request: Request): Promise<string | undefined> {
     const subscription = await this.database.run(({ subscriptionsRepository }) =>
       subscriptionsRepository.findByEstablishmentId(request.establishmentId),
     )
 
-    if (!subscription?.providerCustomerId) return
+    if (!subscription?.providerCustomerId) return undefined
 
-    await this.billingProvider.saveCustomer(
+    const providerCustomerId = await this.billingProvider.saveCustomer(
       {
         establishmentId: request.establishmentId,
         holderType: request.holderType,
@@ -55,5 +60,9 @@ export class SaveBillingProfileUseCase implements UseCase<Request, BillingProfil
       },
       subscription.providerCustomerId,
     )
+
+    return providerCustomerId === subscription.providerCustomerId
+      ? undefined
+      : providerCustomerId
   }
 }

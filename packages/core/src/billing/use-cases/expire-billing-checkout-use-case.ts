@@ -1,5 +1,7 @@
 import type { BillingCheckout } from '#billing/domain/entities/billing-checkout.ts'
 import type { Subscription } from '#billing/domain/entities/subscription.ts'
+import { AutomaticPixActivationStrategy } from '#billing/domain/strategies/automatic-pix-activation-strategy.ts'
+import { AutomaticPixAuthorizationStrategy } from '#billing/domain/strategies/automatic-pix-authorization-strategy.ts'
 import { BillingCheckoutSettlementStrategy } from '#billing/domain/strategies/billing-checkout-settlement-strategy.ts'
 import { BillingCheckoutStatus } from '#billing/domain/structures/billing-checkout-status.ts'
 import type { BillingProviderPayment } from '#billing/domain/structures/billing-provider-payment.ts'
@@ -25,8 +27,14 @@ type Context = {
 
 type Settlement = ReturnType<BillingCheckoutSettlementStrategy['execute']>
 
+type AuthorizationOutcome = Parameters<
+  AutomaticPixAuthorizationStrategy['execute']
+>[0]['outcome']
+
 export class ExpireBillingCheckoutUseCase implements UseCase<Request, Response> {
   private readonly settlement = new BillingCheckoutSettlementStrategy()
+  private readonly activation = new AutomaticPixActivationStrategy()
+  private readonly authorization = new AutomaticPixAuthorizationStrategy()
 
   constructor(
     private readonly database: BillingDatabase,
@@ -47,13 +55,16 @@ export class ExpireBillingCheckoutUseCase implements UseCase<Request, Response> 
     const isUnderAnalysis = found.status === 'under-risk-analysis'
     const payment: BillingProviderPayment =
       isUnderAnalysis && isFinalCheck ? { status: 'pending' } : found
-    const settlement = this.settlement.execute({
+    const settlement = await this.withAuthorization(
       checkout,
-      subscription,
-      payment,
-      cause: 'deadline',
-      now: this.datetimeProvider.now(),
-    })
+      this.settlement.execute({
+        checkout,
+        subscription,
+        payment,
+        cause: 'deadline',
+        now: this.datetimeProvider.now(),
+      }),
+    )
 
     if (hasProviderIds && settlement.shouldCancelAtProvider) {
       await this.billingProvider.cancelCheckout(checkout)
@@ -62,6 +73,38 @@ export class ExpireBillingCheckoutUseCase implements UseCase<Request, Response> 
     await this.applySettlement(checkout, settlement)
 
     return { shouldRecheck: isUnderAnalysis && !isFinalCheck }
+  }
+
+  private async withAuthorization(
+    checkout: BillingCheckout,
+    settlement: Settlement,
+  ): Promise<Settlement> {
+    const providerSubscriptionId = this.activation.execute({ checkout, settlement })
+
+    if (!providerSubscriptionId) return settlement
+
+    const result = this.authorization.execute({
+      settlement,
+      outcome: await this.readAuthorization(providerSubscriptionId),
+    })
+
+    if (result.shouldRetry) throw result.failure
+
+    return result.settlement
+  }
+
+  private async readAuthorization(
+    providerSubscriptionId: string,
+  ): Promise<AuthorizationOutcome> {
+    try {
+      return {
+        hasFailed: false,
+        authorization:
+          await this.billingProvider.findPaymentMethod(providerSubscriptionId),
+      }
+    } catch (failure) {
+      return { hasFailed: true, failure }
+    }
   }
 
   private hasProviderIds(checkout: BillingCheckout): boolean {
