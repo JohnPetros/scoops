@@ -57,8 +57,8 @@ workflow's `RUNTIME_SETTINGS` list and to the job or step `env`.
 App secrets live only in Coolify, in each server application's environment
 variables: `DATABASE_URL`, `DATABASE_LISTENER_URL` (optional),
 `BETTER_AUTH_SECRET`, `SCOOPS_PDV_PREVIEW_TOKEN_SECRET`,
-`SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET`, `RESEND_API_KEY`, `INNGEST_EVENT_KEY`
-and `INNGEST_SIGNING_KEY`. The sync upserts only the
+`SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET`, `RESEND_API_KEY`, `INNGEST_EVENT_KEY`,
+`INNGEST_SIGNING_KEY`, `ASAAS_API_KEY` and `ASAAS_WEBHOOK_TOKEN`. The sync upserts only the
 workflow's settings, so it leaves them in place, and rotating one takes a
 Coolify restart rather than a deploy. The server checks its environment at
 startup, so a missing secret fails the health check and Coolify keeps the
@@ -113,7 +113,58 @@ The server's `/health` endpoint checks PostgreSQL readiness. Only production
 reports web and server telemetry to Sentry; staging, local and test modes never
 initialize it. MinIO is optional
 local infrastructure reserved for future object storage; it is not a current
-deployed dependency. Billing provider integration is planned.
+deployed dependency.
+
+## Billing provider
+
+Billing charges establishments through **Asaas**. The server reaches it with
+three values:
+
+| Variable | Kind | Local and staging | Production |
+| --- | --- | --- | --- |
+| `ASAAS_API_URL` | Setting, fixed per environment in the workflow | `https://api-sandbox.asaas.com/v3` | `https://api.asaas.com/v3` |
+| `ASAAS_API_KEY` | Coolify secret | Sandbox account key | Production account key |
+| `ASAAS_WEBHOOK_TOKEN` | Coolify secret, at least 32 characters | Token set on the Sandbox webhook | Token set on the production webhook |
+
+The deploy check refuses the production `ASAAS_API_URL` in any mode other than
+production, so staging and local runs cannot charge real money. Like
+`SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET`, both secrets must exist in Coolify for
+staging before a change that requires them merges into `main`, and for
+production before the release PR that carries it merges. Rotating
+`ASAAS_WEBHOOK_TOKEN` means changing it on the Asaas webhook and in Coolify
+together; until both match, the server refuses Asaas webhooks.
+
+Each Asaas account sends its webhook to the server of its environment, with the
+token as the authentication token:
+
+| Environment | Asaas account | Webhook URL | Registered callback domain |
+| --- | --- | --- | --- |
+| Local | Sandbox | A public tunnel to the local server, such as a `cloudflared` quick tunnel, followed by `/billing/webhooks/asaas` | The tunnel's web domain |
+| Staging | Sandbox | `https://server-staging.scoops.com.br/billing/webhooks/asaas` | `web-staging.scoops.com.br` |
+| Production | Production | `https://server.scoops.com.br/billing/webhooks/asaas` | `scoops.com.br` |
+
+Asaas redirects the Manager back only to URLs on the domain registered in the
+account, so the checkout return URLs point at the web origin of the same
+environment. When local and staging share a Sandbox account, its registered
+domain points at the tunnel only while a local manual run needs it.
+
+The Sandbox also refuses `localhost` as the host of the return URLs (`successUrl`,
+`cancelUrl`, `expiredUrl`) and answers 400, which the Manager sees as "O Asaas não aceitou
+esses dados". For a local checkout, set `SCOOPS_WEB_APP_URL` to `http://127.0.0.1:4000` and
+open the web app at that address. The tunnel must forward to the port the local server
+listens on (`SCOOPS_SERVER_APP_PORT`); a tunnel aimed at another port answers 502, Asaas
+retries the webhook and the Subscription page keeps showing the open payment until a
+delivery succeeds or the attempt's deadline read-back settles it.
+
+The server sets Express `trust proxy` to 2 hops, the proxies in front of it on
+the browser path, so `request.ip` holds
+the Manager's address when Billing records the acceptance of the Terms of Use.
+The count is confirmed on staging before a release that depends on it.
+
+Billing holder data, acceptance records and provider events are stored in
+Supabase PostgreSQL, which encrypts database volumes and backups at rest; every
+connection to Supabase and to Asaas uses TLS. Scoops never receives card
+numbers or bank credentials: the Manager enters them on Asaas pages.
 
 For application boundaries and request flow, see
 [`architecture.md`](architecture.md). For local commands and ports, see
