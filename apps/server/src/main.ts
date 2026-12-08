@@ -30,6 +30,7 @@ export async function createApp(): Promise<INestApplication> {
   const envProvider = app.instance.get(EnvProvider)
   app.configureHttpApp(app.instance.get(IDENTITY_PROVIDERS.betterAuth), {
     trustedOrigins: getTrustedOrigins(envProvider.get('SCOOPS_WEB_APP_URL')),
+    trustedProxies: envProvider.get('SCOOPS_SERVER_TRUSTED_PROXIES'),
     isAllowedRoute: isAllowedBetterAuthRoute,
     telemetry: app.instance.get(SentryTelemetry),
   })

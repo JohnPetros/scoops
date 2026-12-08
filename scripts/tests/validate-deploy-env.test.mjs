@@ -227,3 +227,30 @@ test('refuses an empty Asaas API key put in the env file by mistake', async () =
   assert.equal(result.ok, false)
   assert.match(result.output, /ASAAS_API_KEY: /u)
 })
+
+test('accepts a server env file whose trusted proxies mix presets, addresses and ranges', async () => {
+  const result = await validate('server', {
+    ...VALID_SERVER_ENV,
+    SCOOPS_SERVER_TRUSTED_PROXIES: 'loopback, 10.0.0.0/8, 2001:db8::/32, 203.0.113.7',
+  })
+
+  assert.equal(result.ok, true, result.output)
+})
+
+test('accepts a server env file without trusted proxies through the schema default', async () => {
+  const result = await validate('server', VALID_SERVER_ENV)
+
+  assert.equal(result.ok, true, result.output)
+})
+
+for (const invalidList of ['not-an-ip', '10.0.0.0/33', 'loopback,,', '']) {
+  test(`refuses the trusted proxies "${invalidList}" by name`, async () => {
+    const result = await validate('server', {
+      ...VALID_SERVER_ENV,
+      SCOOPS_SERVER_TRUSTED_PROXIES: invalidList,
+    })
+
+    assert.equal(result.ok, false)
+    assert.match(result.output, /SCOOPS_SERVER_TRUSTED_PROXIES: /u)
+  })
+}

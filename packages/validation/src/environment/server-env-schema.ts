@@ -1,5 +1,16 @@
 import { z } from 'zod'
 
+const TRUSTED_PROXY_PRESETS = ['loopback', 'linklocal', 'uniquelocal'] as const
+const DEFAULT_TRUSTED_PROXIES = 'loopback, linklocal, uniquelocal'
+
+const trustedProxyEntrySchema = z.union(
+  [z.enum(TRUSTED_PROXY_PRESETS), z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()],
+  {
+    error:
+      'SCOOPS_SERVER_TRUSTED_PROXIES entries must be an IP address, a CIDR range, loopback, linklocal or uniquelocal',
+  },
+)
+
 const serverEnvObjectSchema = z.object({
   DATABASE_URL: z
     .string()
@@ -36,6 +47,11 @@ const serverEnvObjectSchema = z.object({
         .optional(),
     ),
   SCOOPS_SERVER_APP_PORT: z.coerce.number().int().positive().default(4444),
+  SCOOPS_SERVER_TRUSTED_PROXIES: z
+    .string()
+    .default(DEFAULT_TRUSTED_PROXIES)
+    .transform((value) => value.split(',').map((entry) => entry.trim()))
+    .pipe(z.array(trustedProxyEntrySchema)),
   SCOOPS_PDV_PREVIEW_TOKEN_SECRET: z.string().min(32),
   SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET: z.string().min(32),
   BETTER_AUTH_SECRET: z.string().min(32),

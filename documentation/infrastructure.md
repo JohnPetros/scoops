@@ -156,10 +156,15 @@ listens on (`SCOOPS_SERVER_APP_PORT`); a tunnel aimed at another port answers 50
 retries the webhook and the Subscription page keeps showing the open payment until a
 delivery succeeds or the attempt's deadline read-back settles it.
 
-The server sets Express `trust proxy` to 2 hops, the proxies in front of it on
-the browser path, so `request.ip` holds
+The server sets Express `trust proxy` to the list in `SCOOPS_SERVER_TRUSTED_PROXIES`
+(IP addresses, CIDR ranges or the Express presets `loopback`, `linklocal` and
+`uniquelocal`; default `loopback, linklocal, uniquelocal`), so `request.ip` holds
 the Manager's address when Billing records the acceptance of the Terms of Use.
-The count is confirmed on staging before a release that depends on it.
+Express reads `X-Forwarded-For` from the right and stops at the first address that is not
+trusted, so a caller that reaches the server directly on its own public domain cannot forge
+the stored address, whatever the number of proxies. The default is confirmed on staging
+before a release that depends on it; if the proxies there are not on private addresses,
+add the list to `RUNTIME_SETTINGS` and to the step `env` of the server CD workflow, so the deploy check validates it.
 
 Billing holder data, acceptance records and provider events are stored in
 Supabase PostgreSQL, which encrypts database volumes and backups at rest; every

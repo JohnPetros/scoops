@@ -19,17 +19,16 @@ type AuthHandler = {
 
 export type HttpAuthBootstrapOptions = {
   trustedOrigins: readonly string[]
+  trustedProxies: readonly string[]
   isAllowedRoute: (request: Pick<IncomingMessage, 'method' | 'url'>) => boolean
   telemetry: SentryTelemetry
 }
-
-const TRUSTED_PROXY_HOPS = 2
 
 export class App {
   constructor(public readonly instance: INestApplication) {}
 
   configureHttpApp(auth: AuthHandler, options: HttpAuthBootstrapOptions): void {
-    this.configureTrustProxy()
+    this.configureTrustProxy(options.trustedProxies)
     this.configureHttpTelemetry(options.telemetry)
 
     this.instance.enableCors({
@@ -69,10 +68,10 @@ export class App {
     )
   }
 
-  configureTrustProxy(): void {
+  configureTrustProxy(trustedProxies: readonly string[]): void {
     const expressApp = this.instance as NestExpressApplication
 
-    expressApp.set('trust proxy', TRUSTED_PROXY_HOPS)
+    expressApp.set('trust proxy', [...trustedProxies])
   }
 
   configureHttpTelemetry(telemetry: SentryTelemetry): void {
