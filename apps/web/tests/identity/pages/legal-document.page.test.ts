@@ -152,7 +152,7 @@ test.describe('LegalDocumentPage', () => {
     await expect(page.getByRole('article')).not.toContainText('79,90')
   })
 
-  test('describes the paid contracting data and the Asaas processing in the Privacy Policy', async ({
+  test('describes the paid contracting data, the Asaas processing and the ViaCEP lookup in the Privacy Policy', async ({
     page,
   }) => {
     await page.goto(ROUTES.privacyPolicy)
@@ -178,6 +178,9 @@ test.describe('LegalDocumentPage', () => {
     )
     await expect(article).toContainText(
       'coleta diretamente, em sua página segura, os dados do cartão ou a autorização do Pix Automático, que o Scoops não recebe.',
+    )
+    await expect(article).toContainText(
+      'Ao preencher o CEP do endereço de faturamento, o navegador consulta o serviço ViaCEP (viacep.com.br), que recebe o CEP digitado e o endereço IP do usuário para sugerir o endereço. Nenhum outro dado de faturamento é enviado ao ViaCEP.',
     )
     await expect(article).not.toContainText('Asaas é o fornecedor previsto')
   })
