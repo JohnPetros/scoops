@@ -33,6 +33,19 @@ function describeSaveError(error: Error | null) {
     : BILLING_PROFILE_SAVE_UNAVAILABLE_MESSAGE
 }
 
+function describePresentation(isFirstEntry: boolean, isSaving: boolean) {
+  const copy = BILLING_DETAILS_DIALOG_COPY
+  const idleSubmitLabel = isFirstEntry ? copy.continueLabel : copy.saveLabel
+
+  return {
+    description: isFirstEntry ? copy.firstEntryDescription : copy.editDescription,
+    note: isFirstEntry ? copy.firstEntryNote : copy.editNote,
+    submitLabel: isSaving ? copy.savingLabel : idleSubmitLabel,
+    leadingIcon: isFirstEntry || isSaving ? undefined : ('check' as const),
+    trailingIcon: isFirstEntry && !isSaving ? ('arrow' as const) : undefined,
+  }
+}
+
 export function useBillingDetailsDialog({
   open,
   billingProfile,
@@ -86,10 +99,13 @@ export function useBillingDetailsDialog({
     if (firstInvalidField) setFocus(firstInvalidField)
   }
 
+  const isFirstEntry = !billingProfile
+
   return {
     form,
-    isFirstEntry: !billingProfile,
+    isFirstEntry,
     copy: BILLING_DETAILS_DIALOG_COPY,
+    ...describePresentation(isFirstEntry, isSavingBillingProfile),
     saveErrorMessage: describeSaveError(saveBillingProfileError),
     isSaving: isSavingBillingProfile,
     handleOpenChange,

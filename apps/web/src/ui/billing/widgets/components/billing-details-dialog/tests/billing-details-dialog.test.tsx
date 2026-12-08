@@ -62,12 +62,24 @@ function fakeBillingDetailsDialog(
   form: ReturnType<typeof createForm>['current'],
   overrides: Partial<ReturnType<typeof useBillingDetailsDialog>> = {},
 ): ReturnType<typeof useBillingDetailsDialog> {
+  const { isFirstEntry = true, isSaving = false } = overrides
+  const copy = BILLING_DETAILS_DIALOG_COPY
+
   return {
     form,
-    isFirstEntry: true,
-    copy: BILLING_DETAILS_DIALOG_COPY,
+    isFirstEntry,
+    copy,
+    description: isFirstEntry ? copy.firstEntryDescription : copy.editDescription,
+    note: isFirstEntry ? copy.firstEntryNote : copy.editNote,
     saveErrorMessage: '',
-    isSaving: false,
+    isSaving,
+    submitLabel: isSaving
+      ? copy.savingLabel
+      : isFirstEntry
+        ? copy.continueLabel
+        : copy.saveLabel,
+    leadingIcon: isFirstEntry || isSaving ? undefined : 'check',
+    trailingIcon: isFirstEntry && !isSaving ? 'arrow' : undefined,
     handleOpenChange: handleOpenChangeMock,
     handleClose: handleCloseMock,
     handleSubmit: handleSubmitMock,
@@ -331,7 +343,9 @@ describe('BillingDetailsDialog', () => {
     renderDialog({ isSaving: true })
 
     expect(
-      screen.getByRole('button', { name: 'Salvando…' }).getAttribute('aria-disabled'),
+      screen
+        .getByRole('button', { name: BILLING_DETAILS_DIALOG_COPY.savingLabel })
+        .getAttribute('aria-disabled'),
     ).toBe('true')
     expect(
       (

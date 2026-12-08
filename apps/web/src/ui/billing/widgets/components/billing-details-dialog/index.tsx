@@ -22,8 +22,6 @@ export type BillingDetailsDialogProps = {
   onClose: () => void
 }
 
-const SAVING_LABEL = 'Salvando…'
-
 export const BillingDetailsDialog = ({
   finalFocus,
   onClose,
@@ -33,15 +31,18 @@ export const BillingDetailsDialog = ({
 }: BillingDetailsDialogProps) => {
   const {
     form,
-    isFirstEntry,
     copy,
+    description,
+    note,
     saveErrorMessage,
     isSaving,
+    submitLabel,
+    leadingIcon,
+    trailingIcon,
     handleOpenChange,
     handleClose,
     handleSubmit,
   } = useBillingDetailsDialog({ open, billingProfile, onSaved, onClose })
-  const submitLabel = isFirstEntry ? copy.continueLabel : copy.saveLabel
 
   return (
     <Dialog disablePointerDismissal onOpenChange={handleOpenChange} open={open}>
@@ -49,16 +50,16 @@ export const BillingDetailsDialog = ({
         <BillingDialogLayout
           alertMessage={saveErrorMessage}
           closeLabel={copy.closeLabel}
-          description={isFirstEntry ? copy.firstEntryDescription : copy.editDescription}
+          description={description}
           finalFocus={finalFocus}
           footer={
             <BillingDialogActions
               isBusy={isSaving}
-              leadingIcon={isFirstEntry || isSaving ? undefined : 'check'}
+              leadingIcon={leadingIcon}
               onSecondary={handleClose}
               secondaryLabel={copy.cancelLabel}
-              submitLabel={isSaving ? SAVING_LABEL : submitLabel}
-              trailingIcon={isFirstEntry && !isSaving ? 'arrow' : undefined}
+              submitLabel={submitLabel}
+              trailingIcon={trailingIcon}
             />
           }
           icon='file-text'
@@ -71,9 +72,7 @@ export const BillingDetailsDialog = ({
           <BillingAddressSection />
           <div className='flex items-start gap-2.5 rounded-xl bg-info-soft px-3.5 py-3 text-info'>
             <Icon className='mt-px size-4 shrink-0' name='info' />
-            <p className='text-xs leading-[1.45] font-semibold'>
-              {isFirstEntry ? copy.firstEntryNote : copy.editNote}
-            </p>
+            <p className='text-xs leading-[1.45] font-semibold'>{note}</p>
           </div>
         </BillingDialogLayout>
       </FormProvider>

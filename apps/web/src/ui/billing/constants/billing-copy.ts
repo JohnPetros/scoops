@@ -35,6 +35,7 @@ export const BILLING_DETAILS_DIALOG_COPY = {
   cancelLabel: 'Cancelar',
   continueLabel: 'Continuar',
   saveLabel: 'Salvar alterações',
+  savingLabel: 'Salvando…',
   closeLabel: 'Fechar',
   holderTypeLabel: 'Tipo de titular',
   holderSectionLabel: 'Titular e contato',

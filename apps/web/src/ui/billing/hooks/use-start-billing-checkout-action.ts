@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import type { BillingService } from '@scoops/core/billing/interfaces'
 
@@ -18,6 +19,16 @@ export const useStartBillingCheckoutAction = () => {
       navigateToExternalUrl(checkoutUrl)
     },
   })
+
+  useEffect(() => {
+    function handlePageShow(event: PageTransitionEvent) {
+      if (event.persisted) reset()
+    }
+
+    window.addEventListener('pageshow', handlePageShow)
+
+    return () => window.removeEventListener('pageshow', handlePageShow)
+  }, [reset])
 
   return {
     startCheckout: mutateAsync,

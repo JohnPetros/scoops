@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test'
+import type { Locator, Page, Request, Route } from '@playwright/test'
 import {
   BillingCheckoutStatus,
   PaymentMethodStatus,
@@ -221,6 +221,58 @@ async function fillBillingDetails(page: Page, dialog: Locator, values: DetailsVa
   await field(dialog, 'Bairro').fill(values.neighborhood)
   await field(dialog, 'Cidade').fill(values.city)
   await selectState(page, dialog, values.state)
+}
+
+const POSTAL_CODE_LOOKUP_URL = 'https://viacep.com.br/ws/01310100/json/'
+const POSTAL_CODE_LOOKUP_HEADERS = { 'access-control-allow-origin': '*' }
+const POSTAL_CODE_ANSWER = {
+  cep: '01310-100',
+  logradouro: 'Avenida Paulista',
+  complemento: 'de 612 a 1510 - lado par',
+  unidade: '',
+  bairro: 'Bela Vista',
+  localidade: 'São Paulo',
+  uf: 'SP',
+  estado: 'São Paulo',
+  regiao: 'Sudeste',
+  ibge: '3550308',
+  gia: '1004',
+  ddd: '11',
+  siafi: '7107',
+}
+
+type PostalCodeLookup = { requests: Request[]; answered: () => number }
+
+// The transport fixture answers every other external host with an empty 204.
+async function stubPostalCodeLookup(
+  page: Page,
+  answer: (route: Route) => Promise<void>,
+): Promise<PostalCodeLookup> {
+  const requests: Request[] = []
+  let answeredCount = 0
+  await page.route(POSTAL_CODE_LOOKUP_URL, async (route) => {
+    requests.push(route.request())
+    await answer(route)
+    answeredCount += 1
+  })
+
+  return { requests, answered: () => answeredCount }
+}
+
+function answerPostalCodeWith(body: unknown) {
+  return (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json; charset=utf-8',
+      headers: POSTAL_CODE_LOOKUP_HEADERS,
+      body: JSON.stringify(body),
+    })
+}
+
+// Lets the lookup answer reach the form before a test asserts that nothing changed.
+async function waitForPostalCodeAnswer(page: Page, lookup: PostalCodeLookup) {
+  await expect.poll(lookup.answered).toBe(1)
+  await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 150)))
 }
 
 async function mockProductsCatalog(mrpFixture: MrpFixture) {
@@ -701,6 +753,148 @@ test.describe('Subscription route', () => {
       expect(billingFixture.profileSaves).toHaveLength(2)
       await expect(summaryDialog(page)).toHaveCount(0)
     })
+
+    test.describe('postal code lookup', () => {
+      const HOLDER_DETAILS = {
+        holderName: 'Sorveteria Gelato Ltda',
+        taxId: '12abc34501de35',
+        billingEmail: 'financeiro@gelato.com.br',
+        phone: '11987654321',
+      }
+
+      async function openEmptyDetails({
+        page,
+        identityFixture,
+        billingFixture,
+      }: SubscriptionFixtures) {
+        await setUpManager(
+          { page, identityFixture, billingFixture },
+          { hasProfile: false },
+        )
+        await billingFixture.mockTrial(TRIAL)
+        await page.goto(ROUTES.subscription)
+        await subscribeButton(page).click()
+        const dialog = detailsDialog(page)
+        await expect(dialog).toBeVisible()
+
+        return dialog
+      }
+
+      async function fillHolder(dialog: Locator) {
+        await field(dialog, 'Razão social').fill(HOLDER_DETAILS.holderName)
+        await field(dialog, 'CNPJ').pressSequentially(HOLDER_DETAILS.taxId)
+        await field(dialog, 'E-mail de faturamento').fill(HOLDER_DETAILS.billingEmail)
+        await field(dialog, 'Telefone').pressSequentially(HOLDER_DETAILS.phone)
+      }
+
+      async function expectAddressEditableAndEmpty(dialog: Locator) {
+        for (const label of ['Endereço', 'Bairro', 'Cidade']) {
+          await expect(field(dialog, label)).toBeEditable()
+          await expect(field(dialog, label)).toHaveValue('')
+        }
+        const state = dialog.getByRole('combobox', { name: 'UF' })
+        await expect(state).toBeEnabled()
+        await expect(state).not.toContainText('SP')
+        await expect(dialog.getByRole('alert')).toHaveCount(0)
+      }
+
+      test('asks ViaCEP once without credentials and fills the empty address fields', async ({
+        page,
+        identityFixture,
+        billingFixture,
+      }) => {
+        await page
+          .context()
+          .addCookies([
+            { name: 'session', value: 'secret-session', url: 'https://viacep.com.br' },
+          ])
+        const lookup = await stubPostalCodeLookup(
+          page,
+          answerPostalCodeWith(POSTAL_CODE_ANSWER),
+        )
+        const dialog = await openEmptyDetails({ page, identityFixture, billingFixture })
+        await fillHolder(dialog)
+
+        await field(dialog, 'CEP').pressSequentially('01310100')
+
+        await expect(field(dialog, 'Endereço')).toHaveValue('Avenida Paulista')
+        await expect(field(dialog, 'Bairro')).toHaveValue('Bela Vista')
+        await expect(field(dialog, 'Cidade')).toHaveValue('São Paulo')
+        await expect(dialog.getByRole('combobox', { name: 'UF' })).toContainText('SP')
+        await expect(field(dialog, 'Número')).toBeFocused()
+        expect(lookup.requests).toHaveLength(1)
+        const [request] = lookup.requests
+        expect(request?.method()).toBe('GET')
+        const url = new URL(request?.url() ?? '')
+        expect(url.origin).toBe('https://viacep.com.br')
+        expect(url.pathname).toBe('/ws/01310100/json/')
+        expect(url.search).toBe('')
+        const headers = await request?.allHeaders()
+        expect(headers).not.toHaveProperty('cookie')
+        expect(headers).not.toHaveProperty('authorization')
+        const sent = JSON.stringify([request?.postData(), headers])
+        expect(sent).not.toContain('Sorveteria')
+        expect(sent).not.toContain('financeiro@')
+
+        await field(dialog, 'Número').fill('1000')
+        await dialog.getByRole('button', { name: 'Continuar' }).click()
+
+        await expect(summaryDialog(page)).toBeVisible()
+        expect(billingFixture.profileSaves[0]?.body).toMatchObject({
+          address: {
+            postalCode: '01310100',
+            street: 'Avenida Paulista',
+            number: '1000',
+            neighborhood: 'Bela Vista',
+            city: 'São Paulo',
+            state: 'SP',
+          },
+        })
+      })
+
+      for (const { name, answer } of [
+        { name: 'an unknown CEP', answer: answerPostalCodeWith({ erro: true }) },
+        { name: 'a failed lookup', answer: (route: Route) => route.abort('failed') },
+      ]) {
+        test(`leaves the address editable and untouched after ${name}, and still saves`, async ({
+          page,
+          identityFixture,
+          billingFixture,
+        }) => {
+          const lookup = await stubPostalCodeLookup(page, answer)
+          const dialog = await openEmptyDetails({ page, identityFixture, billingFixture })
+          await fillHolder(dialog)
+
+          await field(dialog, 'CEP').pressSequentially('01310100')
+          await waitForPostalCodeAnswer(page, lookup)
+
+          expect(lookup.requests).toHaveLength(1)
+          await expect(field(dialog, 'CEP')).toHaveValue('01310-100')
+          await expect(field(dialog, 'CEP')).toBeFocused()
+          await expectAddressEditableAndEmpty(dialog)
+
+          await field(dialog, 'Endereço').fill('Rua Augusta')
+          await field(dialog, 'Número').fill('77')
+          await field(dialog, 'Bairro').fill('Consolação')
+          await field(dialog, 'Cidade').fill('São Paulo')
+          await selectState(page, dialog, 'SP')
+          await dialog.getByRole('button', { name: 'Continuar' }).click()
+
+          await expect(summaryDialog(page)).toBeVisible()
+          expect(billingFixture.profileSaves).toHaveLength(1)
+          expect(billingFixture.profileSaves[0]?.body).toMatchObject({
+            address: {
+              postalCode: '01310100',
+              street: 'Rua Augusta',
+              number: '77',
+              neighborhood: 'Consolação',
+              city: 'São Paulo',
+              state: 'SP',
+            },
+          })
+        })
+      }
+    })
   })
 
   test.describe('checkout summary dialog', () => {
@@ -879,6 +1073,58 @@ test.describe('Subscription route', () => {
       await expect(
         page.getByRole('heading', { name: 'Página segura do Asaas' }),
       ).toBeVisible()
+    })
+
+    test('frees the dialog when the browser shows the page again from its cache', async ({
+      page,
+      identityFixture,
+      billingFixture,
+    }) => {
+      await setUpManager({ page, identityFixture, billingFixture })
+      await billingFixture.mockTrial(TRIAL)
+      // A cancelled navigation keeps the document, as the cache does when the Manager comes Back.
+      await page.route(ASAAS_CARD_CHECKOUT_URL, (route) => route.abort('aborted'))
+      await page.goto(ROUTES.subscription)
+      const dialog = await openSummary(page)
+      const navigationCancelled = page.waitForEvent(
+        'requestfailed',
+        (request) => request.url() === ASAAS_CARD_CHECKOUT_URL,
+      )
+
+      await acceptTermsAndSubmit(dialog)
+      await navigationCancelled
+
+      await expect(page).toHaveURL(/\/subscription\/?$/)
+      await expect(
+        dialog.getByRole('button', { name: 'Abrindo o Asaas…' }),
+      ).toBeDisabled()
+
+      await page.evaluate(() =>
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false })),
+      )
+      await expect(
+        dialog.getByRole('button', { name: 'Abrindo o Asaas…' }),
+      ).toBeDisabled()
+
+      await page.evaluate(() =>
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })),
+      )
+
+      await expect(
+        dialog.getByRole('button', { name: 'Ir para pagamento' }),
+      ).toBeEnabled()
+      await expect(dialog.getByRole('button', { name: 'Editar' })).toBeEnabled()
+      await expect(dialog.getByRole('button', { name: 'Voltar' })).toBeEnabled()
+      await expect(dialog.getByRole('button', { name: 'Fechar' })).toBeEnabled()
+      await expect(acceptanceCheckbox(dialog)).toBeEnabled()
+      for (const radio of await dialog.getByRole('radio').all()) {
+        await expect(radio).toBeEnabled()
+      }
+      expect(billingFixture.checkoutRequests).toHaveLength(1)
+
+      await page.keyboard.press('Escape')
+
+      await expect(dialog).toHaveCount(0)
     })
 
     test('starts Automatic Pix when the Manager chooses it', async ({

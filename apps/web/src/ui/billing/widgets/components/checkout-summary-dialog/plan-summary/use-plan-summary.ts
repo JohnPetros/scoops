@@ -57,11 +57,23 @@ export function usePlanSummary({
   const formatCurrency = useFormatCurrency()
   const formatDate = useFormatDate()
   const now = new Date()
+  const formattedMonthlyPrice = formatCurrency(monthlyPrice)
+  const nextChargeDate = describeNextChargeDate(formatDate, now, timeZone)
+  const trialRemainingLabel = describeTrialRemainingLabel(trialEndsAt, now)
+  const rows = [
+    { label: CHECKOUT_SUMMARY_COPY.chargeTodayLabel, value: formattedMonthlyPrice },
+    {
+      label: CHECKOUT_SUMMARY_COPY.nextChargeLabel,
+      value: `${nextChargeDate} · ${formattedMonthlyPrice}`,
+    },
+    ...(trialRemainingLabel
+      ? [{ label: CHECKOUT_SUMMARY_COPY.trialLabel, value: trialRemainingLabel }]
+      : []),
+  ]
 
   return {
     copy: CHECKOUT_SUMMARY_COPY,
-    monthlyPrice: formatCurrency(monthlyPrice),
-    nextChargeDate: describeNextChargeDate(formatDate, now, timeZone),
-    trialRemainingLabel: describeTrialRemainingLabel(trialEndsAt, now),
+    monthlyPrice: formattedMonthlyPrice,
+    rows,
   }
 }

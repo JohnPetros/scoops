@@ -17,6 +17,12 @@ function normalizeSpaces(value: string) {
   return value.replace(/ /g, ' ')
 }
 
+function findRowValue(rows: ReturnType<typeof usePlanSummary>['rows'], label: string) {
+  const row = rows.find((candidate) => candidate.label === label)
+
+  return row ? normalizeSpaces(row.value) : undefined
+}
+
 describe('usePlanSummary', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -34,10 +40,35 @@ describe('usePlanSummary', () => {
     expect(normalizeSpaces(result.current.monthlyPrice)).toBe('R$ 99,90')
   })
 
+  it('lists today charge and next charge rows, plus the trial row only while a trial end date is given', () => {
+    const { result: withoutTrial } = renderHook(() => usePlanSummary(createParams()))
+    const { result: withTrial } = renderHook(() =>
+      usePlanSummary(createParams({ trialEndsAt: new Date('2026-06-15T13:00:00.000Z') })),
+    )
+
+    expect(withoutTrial.current.rows.map((row) => row.label)).toEqual([
+      CHECKOUT_SUMMARY_COPY.chargeTodayLabel,
+      CHECKOUT_SUMMARY_COPY.nextChargeLabel,
+    ])
+    expect(
+      findRowValue(withoutTrial.current.rows, CHECKOUT_SUMMARY_COPY.chargeTodayLabel),
+    ).toBe('R$ 99,90')
+    expect(
+      findRowValue(withoutTrial.current.rows, CHECKOUT_SUMMARY_COPY.nextChargeLabel),
+    ).toBe('5 jul · R$ 99,90')
+    expect(withTrial.current.rows.map((row) => row.label)).toEqual([
+      CHECKOUT_SUMMARY_COPY.chargeTodayLabel,
+      CHECKOUT_SUMMARY_COPY.nextChargeLabel,
+      CHECKOUT_SUMMARY_COPY.trialLabel,
+    ])
+  })
+
   it('charges again on the same day of the next month', () => {
     const { result } = renderHook(() => usePlanSummary(createParams()))
 
-    expect(result.current.nextChargeDate).toBe('5 jul')
+    expect(findRowValue(result.current.rows, CHECKOUT_SUMMARY_COPY.nextChargeLabel)).toBe(
+      '5 jul · R$ 99,90',
+    )
   })
 
   it('uses the calendar day of the shop time zone around midnight', () => {
@@ -47,8 +78,12 @@ describe('usePlanSummary', () => {
     vi.setSystemTime(new Date('2026-06-05T04:00:00.000Z'))
     const { result: afterMidnight } = renderHook(() => usePlanSummary(createParams()))
 
-    expect(beforeMidnight.current.nextChargeDate).toBe('4 jul')
-    expect(afterMidnight.current.nextChargeDate).toBe('5 jul')
+    expect(
+      findRowValue(beforeMidnight.current.rows, CHECKOUT_SUMMARY_COPY.nextChargeLabel),
+    ).toBe('4 jul · R$ 99,90')
+    expect(
+      findRowValue(afterMidnight.current.rows, CHECKOUT_SUMMARY_COPY.nextChargeLabel),
+    ).toBe('5 jul · R$ 99,90')
   })
 
   it('clamps the next charge to the last day of a shorter next month', () => {
@@ -56,7 +91,9 @@ describe('usePlanSummary', () => {
 
     const { result } = renderHook(() => usePlanSummary(createParams()))
 
-    expect(result.current.nextChargeDate).toBe('28 fev')
+    expect(findRowValue(result.current.rows, CHECKOUT_SUMMARY_COPY.nextChargeLabel)).toBe(
+      '28 fev · R$ 99,90',
+    )
   })
 
   it('describes the remaining trial days only while a trial end date is given', () => {
@@ -65,8 +102,12 @@ describe('usePlanSummary', () => {
     )
     const { result: withoutTrial } = renderHook(() => usePlanSummary(createParams()))
 
-    expect(withTrial.current.trialRemainingLabel).toBe('Termina hoje (faltavam 10 dias)')
-    expect(withoutTrial.current.trialRemainingLabel).toBeUndefined()
+    expect(findRowValue(withTrial.current.rows, CHECKOUT_SUMMARY_COPY.trialLabel)).toBe(
+      'Termina hoje (faltavam 10 dias)',
+    )
+    expect(
+      findRowValue(withoutTrial.current.rows, CHECKOUT_SUMMARY_COPY.trialLabel),
+    ).toBeUndefined()
   })
 
   it('counts a trial that ends within a day as one remaining day and never goes negative', () => {
@@ -77,7 +118,11 @@ describe('usePlanSummary', () => {
       usePlanSummary(createParams({ trialEndsAt: new Date('2026-06-01T13:00:00.000Z') })),
     )
 
-    expect(endingSoon.current.trialRemainingLabel).toBe('Termina hoje (faltavam 1 dia)')
-    expect(ended.current.trialRemainingLabel).toBe('Termina hoje (faltavam 0 dias)')
+    expect(findRowValue(endingSoon.current.rows, CHECKOUT_SUMMARY_COPY.trialLabel)).toBe(
+      'Termina hoje (faltavam 1 dia)',
+    )
+    expect(findRowValue(ended.current.rows, CHECKOUT_SUMMARY_COPY.trialLabel)).toBe(
+      'Termina hoje (faltavam 0 dias)',
+    )
   })
 })

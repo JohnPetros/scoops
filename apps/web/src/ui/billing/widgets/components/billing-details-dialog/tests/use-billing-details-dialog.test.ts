@@ -105,6 +105,49 @@ describe('useBillingDetailsDialog', () => {
     expect(resetSaveBillingProfileMock).toHaveBeenCalledOnce()
   })
 
+  it('describes the first entry as a continue action with a trailing arrow', () => {
+    const { result } = renderHook(() => useBillingDetailsDialogWithErrors(createParams()))
+
+    expect(result.current.description).toBe(
+      BILLING_DETAILS_DIALOG_COPY.firstEntryDescription,
+    )
+    expect(result.current.note).toBe(BILLING_DETAILS_DIALOG_COPY.firstEntryNote)
+    expect(result.current.submitLabel).toBe(BILLING_DETAILS_DIALOG_COPY.continueLabel)
+    expect(result.current.leadingIcon).toBeUndefined()
+    expect(result.current.trailingIcon).toBe('arrow')
+  })
+
+  it('describes the edit as a save action with a leading check', () => {
+    const { result } = renderHook(() =>
+      useBillingDetailsDialogWithErrors(
+        createParams({ billingProfile: BillingProfileFaker.fake() }),
+      ),
+    )
+
+    expect(result.current.description).toBe(BILLING_DETAILS_DIALOG_COPY.editDescription)
+    expect(result.current.note).toBe(BILLING_DETAILS_DIALOG_COPY.editNote)
+    expect(result.current.submitLabel).toBe(BILLING_DETAILS_DIALOG_COPY.saveLabel)
+    expect(result.current.leadingIcon).toBe('check')
+    expect(result.current.trailingIcon).toBeUndefined()
+  })
+
+  it.each([
+    ['first entry', undefined],
+    ['edit', BillingProfileFaker.fake()],
+  ])(
+    'announces the saving and drops both icons while the %s is saved',
+    (_label, billingProfile) => {
+      mockSaveAction({ isSavingBillingProfile: true })
+      const { result } = renderHook(() =>
+        useBillingDetailsDialogWithErrors(createParams({ billingProfile })),
+      )
+
+      expect(result.current.submitLabel).toBe(BILLING_DETAILS_DIALOG_COPY.savingLabel)
+      expect(result.current.leadingIcon).toBeUndefined()
+      expect(result.current.trailingIcon).toBeUndefined()
+    },
+  )
+
   it('starts the edit with the saved data formatted for typing', () => {
     const billingProfile = BillingProfileFaker.fake()
     const { result } = renderHook(() =>

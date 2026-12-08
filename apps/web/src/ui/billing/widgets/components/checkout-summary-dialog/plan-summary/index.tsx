@@ -7,18 +7,7 @@ export type PlanSummaryProps = {
 }
 
 export const PlanSummary = (props: PlanSummaryProps) => {
-  const { copy, monthlyPrice, nextChargeDate, trialRemainingLabel } =
-    usePlanSummary(props)
-  const rows = [
-    { label: copy.chargeTodayLabel, value: monthlyPrice },
-    {
-      label: copy.nextChargeLabel,
-      value: `${nextChargeDate} · ${monthlyPrice}`,
-    },
-    ...(trialRemainingLabel
-      ? [{ label: copy.trialLabel, value: trialRemainingLabel }]
-      : []),
-  ]
+  const { copy, monthlyPrice, rows } = usePlanSummary(props)
 
   return (
     <section className='flex flex-col gap-2.5 rounded-xl border border-border-soft bg-muted p-3.5 sm:p-4'>
