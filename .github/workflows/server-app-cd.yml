@@ -68,6 +68,7 @@ jobs:
       SCOOPS_WEB_APP_URL: ${{ inputs.environment == 'production' && 'https://scoops.com.br' || 'https://web-staging.scoops.com.br' }}
       SCOOPS_EMAIL_PROVIDER: resend
       SCOOPS_EMAIL_SENDER: contato@scoops.com.br
+      ASAAS_API_URL: ${{ inputs.environment == 'production' && 'https://api.asaas.com/v3' || 'https://api-sandbox.asaas.com/v3' }}
       INNGEST_DEV: "0"
       PORT: "8080"
 
@@ -124,7 +125,7 @@ jobs:
           SENTRY_DSN: ${{ inputs.environment == 'production' && secrets.SENTRY_SERVER_PRODUCTION_DSN || '' }}
           RUNTIME_SETTINGS: >-
             SCOOPS_SERVER_APP_MODE SCOOPS_SERVER_APP_URL SCOOPS_WEB_APP_URL
-            SCOOPS_EMAIL_PROVIDER SCOOPS_EMAIL_SENDER INNGEST_DEV PORT SENTRY_DSN
+            SCOOPS_EMAIL_PROVIDER SCOOPS_EMAIL_SENDER ASAAS_API_URL INNGEST_DEV PORT SENTRY_DSN
         run: |
           env_file="$RUNNER_TEMP/server.env"
           install -m 600 /dev/null "$env_file"

@@ -26,15 +26,28 @@ const VALID_WEB_ENV = {
 
 // What the server workflow writes: its fixed settings, without the app secrets
 // that live only in Coolify.
+const ASAAS_SANDBOX_URL = 'https://api-sandbox.asaas.com/v3'
+const ASAAS_PRODUCTION_URL = 'https://api.asaas.com/v3'
+
 const VALID_SERVER_ENV = {
   SCOOPS_SERVER_APP_MODE: 'stg',
   SCOOPS_SERVER_APP_URL: 'https://web-staging.scoops.test',
   SCOOPS_WEB_APP_URL: 'https://web-staging.scoops.test',
   SCOOPS_EMAIL_PROVIDER: 'resend',
   SCOOPS_EMAIL_SENDER: 'no-reply@scoops.test',
+  ASAAS_API_URL: ASAAS_SANDBOX_URL,
   INNGEST_DEV: '0',
   SENTRY_DSN: '',
   PORT: '8080',
+}
+
+const VALID_PRODUCTION_SERVER_ENV = {
+  ...VALID_SERVER_ENV,
+  SCOOPS_SERVER_APP_MODE: 'prod',
+  SCOOPS_SERVER_APP_URL: 'https://scoops.test',
+  SCOOPS_WEB_APP_URL: 'https://scoops.test',
+  ASAAS_API_URL: ASAAS_PRODUCTION_URL,
+  SENTRY_DSN: 'https://public@sentry.test/1',
 }
 
 async function validate(app, env, mode = 'stg') {
@@ -139,4 +152,78 @@ test('reports issues of the server settings it holds without printing values', a
   assert.equal(result.ok, false)
   assert.match(result.output, /SCOOPS_EMAIL_SENDER: /u)
   assert.doesNotMatch(result.output, /not-an-email-address/u)
+})
+
+test('accepts a production server env file with the production Asaas URL', async () => {
+  const result = await validate('server', VALID_PRODUCTION_SERVER_ENV, 'prod')
+
+  assert.equal(result.ok, true, result.output)
+})
+
+test('refuses a server env file without ASAAS_API_URL by name', async () => {
+  const { ASAAS_API_URL: _, ...env } = VALID_SERVER_ENV
+  const result = await validate('server', env)
+
+  assert.equal(result.ok, false)
+  assert.match(result.output, /ASAAS_API_URL is required/u)
+})
+
+test('refuses a local Asaas URL in staging by name', async () => {
+  const result = await validate('server', {
+    ...VALID_SERVER_ENV,
+    ASAAS_API_URL: 'http://127.0.0.1:4010',
+  })
+
+  assert.equal(result.ok, false)
+  assert.match(result.output, /ASAAS_API_URL: /u)
+  assert.doesNotMatch(result.output, /127\.0\.0\.1/u)
+})
+
+test('refuses the production Asaas URL in staging by name', async () => {
+  const result = await validate('server', {
+    ...VALID_SERVER_ENV,
+    ASAAS_API_URL: ASAAS_PRODUCTION_URL,
+  })
+
+  assert.equal(result.ok, false)
+  assert.match(result.output, /ASAAS_API_URL: /u)
+})
+
+test('refuses the Sandbox Asaas URL in production by name', async () => {
+  const result = await validate(
+    'server',
+    { ...VALID_PRODUCTION_SERVER_ENV, ASAAS_API_URL: ASAAS_SANDBOX_URL },
+    'prod',
+  )
+
+  assert.equal(result.ok, false)
+  assert.match(result.output, /ASAAS_API_URL: /u)
+})
+
+test('refuses a short Asaas webhook token put in the env file by mistake', async () => {
+  const shortToken = 'a'.repeat(31)
+  const result = await validate('server', {
+    ...VALID_SERVER_ENV,
+    ASAAS_WEBHOOK_TOKEN: shortToken,
+  })
+
+  assert.equal(result.ok, false)
+  assert.match(result.output, /ASAAS_WEBHOOK_TOKEN: /u)
+  assert.doesNotMatch(result.output, new RegExp(shortToken, 'u'))
+})
+
+test('accepts a 32-character Asaas webhook token present in the env file', async () => {
+  const result = await validate('server', {
+    ...VALID_SERVER_ENV,
+    ASAAS_WEBHOOK_TOKEN: 'b'.repeat(32),
+  })
+
+  assert.equal(result.ok, true, result.output)
+})
+
+test('refuses an empty Asaas API key put in the env file by mistake', async () => {
+  const result = await validate('server', { ...VALID_SERVER_ENV, ASAAS_API_KEY: '' })
+
+  assert.equal(result.ok, false)
+  assert.match(result.output, /ASAAS_API_KEY: /u)
 })

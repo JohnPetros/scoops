@@ -129,6 +129,9 @@ jobs:
       SCOOPS_PDV_PREVIEW_TOKEN_SECRET: scoops-ci-preview-token-secret-at-least-32-characters
       SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET: scoops-ci-billing-trial-email-hash-secret-at-least-32-characters
       BETTER_AUTH_SECRET: scoops-ci-better-auth-secret-at-least-32-characters
+      ASAAS_API_URL: https://api-sandbox.asaas.com/v3
+      ASAAS_API_KEY: scoops-ci-asaas-api-key
+      ASAAS_WEBHOOK_TOKEN: scoops-ci-asaas-webhook-token-at-least-32-characters
       SCOOPS_EMAIL_SENDER: no-reply@scoops.local
     steps:
       - name: Checkout
@@ -176,6 +179,9 @@ jobs:
       SCOOPS_PDV_PREVIEW_TOKEN_SECRET: scoops-ci-preview-token-secret-at-least-32-characters
       SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET: scoops-ci-billing-trial-email-hash-secret-at-least-32-characters
       BETTER_AUTH_SECRET: scoops-ci-better-auth-secret-at-least-32-characters
+      ASAAS_API_URL: https://api-sandbox.asaas.com/v3
+      ASAAS_API_KEY: scoops-ci-asaas-api-key
+      ASAAS_WEBHOOK_TOKEN: scoops-ci-asaas-webhook-token-at-least-32-characters
       SCOOPS_EMAIL_SENDER: no-reply@scoops.local
     steps:
       - name: Checkout
