@@ -39,7 +39,14 @@ const serverEnvObjectSchema = z.object({
   SCOOPS_PDV_PREVIEW_TOKEN_SECRET: z.string().min(32),
   SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET: z.string().min(32),
   BETTER_AUTH_SECRET: z.string().min(32),
-  SCOOPS_SERVER_APP_URL: z.url().default('http://127.0.0.1:3336'),
+  ASAAS_API_URL: z.url({ error: 'ASAAS_API_URL must be a valid URL' }),
+  ASAAS_API_KEY: z
+    .string({ error: 'ASAAS_API_KEY is required' })
+    .min(1, 'ASAAS_API_KEY is required'),
+  ASAAS_WEBHOOK_TOKEN: z
+    .string({ error: 'ASAAS_WEBHOOK_TOKEN is required' })
+    .min(32, 'ASAAS_WEBHOOK_TOKEN must have at least 32 characters'),
+  SCOOPS_SERVER_APP_URL: z.url().default('http://127.0.0.1:4444'),
   SCOOPS_WEB_APP_URL: z.string().url().default('http://127.0.0.1:4000'),
   SCOOPS_EMAIL_PROVIDER: z.enum(['smtp', 'resend']).default('smtp'),
   SMTP_HOST: z.string().default('127.0.0.1'),
@@ -60,6 +67,17 @@ const EMAIL_PROVIDERS_BY_MODE: Record<
   stg: ['resend'],
   test: ['smtp'],
 } as const
+
+const ASAAS_SANDBOX_API_URL = 'https://api-sandbox.asaas.com/v3'
+const ASAAS_PRODUCTION_API_URL = 'https://api.asaas.com/v3'
+
+const ASAAS_API_URLS_BY_MODE: Partial<
+  Record<ServerEnvironment['SCOOPS_SERVER_APP_MODE'], string>
+> = {
+  dev: ASAAS_SANDBOX_API_URL,
+  stg: ASAAS_SANDBOX_API_URL,
+  prod: ASAAS_PRODUCTION_API_URL,
+}
 
 function getAllowedEmailProviders(mode: ServerEnvironment['SCOOPS_SERVER_APP_MODE']) {
   return EMAIL_PROVIDERS_BY_MODE[mode]
@@ -94,6 +112,17 @@ function validateResendApiKey(environment: ServerEnvironment, context: z.Refinem
   )
 }
 
+function validateAsaasApiUrl(environment: ServerEnvironment, context: z.RefinementCtx) {
+  const expectedUrl = ASAAS_API_URLS_BY_MODE[environment.SCOOPS_SERVER_APP_MODE]
+  if (!expectedUrl || environment.ASAAS_API_URL === expectedUrl) return
+
+  addValidationIssue(
+    context,
+    ['ASAAS_API_URL'],
+    `ASAAS_API_URL must be ${expectedUrl} in ${environment.SCOOPS_SERVER_APP_MODE} mode`,
+  )
+}
+
 function validateServerEnvironment(
   environment: ServerEnvironment,
   context: z.RefinementCtx,
@@ -101,6 +130,7 @@ function validateServerEnvironment(
   validateEmailProvider(environment, context)
   validateResendApiKey(environment, context)
   validateSentryConfiguration(environment, context)
+  validateAsaasApiUrl(environment, context)
 }
 
 function validateSentryConfiguration(
