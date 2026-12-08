@@ -35,7 +35,7 @@ const serverEnvObjectSchema = z.object({
         .regex(/^[a-f0-9]{40}$/i)
         .optional(),
     ),
-  SCOOPS_SERVER_APP_PORT: z.coerce.number().int().positive().default(3336),
+  SCOOPS_SERVER_APP_PORT: z.coerce.number().int().positive().default(4444),
   SCOOPS_PDV_PREVIEW_TOKEN_SECRET: z.string().min(32),
   SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET: z.string().min(32),
   BETTER_AUTH_SECRET: z.string().min(32),

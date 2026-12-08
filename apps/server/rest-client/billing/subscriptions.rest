@@ -1,4 +1,4 @@
-@baseUrl = http://localhost:3336
+@baseUrl = http://localhost:4444
 @sessionCookie = scoops.session_token=<token>
 
 ### Get the current shop's access level and status (any profile)

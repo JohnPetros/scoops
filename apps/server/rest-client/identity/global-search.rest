@@ -1,4 +1,4 @@
-@baseUrl = http://localhost:3336
+@baseUrl = http://localhost:4444
 @globalSearchQuery = vanilla
 
 ### Authenticated global search for the current account
