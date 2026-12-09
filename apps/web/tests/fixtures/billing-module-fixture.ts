@@ -4,15 +4,28 @@ import {
   type BillingAccess,
   BillingAccessLevel,
   BillingAccessPendingStatus,
+  BillingCheckoutStatus,
+  PaymentMethodStatus,
+  PaymentMethodType,
   ScoopsCompletePlan,
   SubscriptionStatus,
 } from '@scoops/core/billing/domain/structures'
 
 export const BILLING_ACCESS_HEADER = 'x-scoops-playwright-billing-access'
 
+// A reserved host: the stub answers it, so a test can never reach the real Asaas.
+export const ASAAS_CARD_CHECKOUT_URL =
+  'https://sandbox.asaas.test/checkoutSession/show?id=card-attempt'
+export const ASAAS_PIX_CHECKOUT_URL = 'https://sandbox.asaas.test/i/pix-attempt'
+
 const SUBSCRIPTION_READ_URL = /\/subscriptions\/(access|current)(\?.*)?$/
+const BILLING_PROFILE_URL = /\/billing-profile(\?.*)?$/
+const START_CHECKOUT_URL = /\/subscriptions\/checkout(\?.*)?$/
+const ASAAS_PAGE_URL = /^https:\/\/sandbox\.asaas\.test\//
 const DAY_IN_MS = 24 * 60 * 60 * 1000
 const TRIAL_DURATION_IN_MS = 14 * DAY_IN_MS
+const HTTP_NOT_FOUND = 404
+const HTTP_CREATED = 201
 
 // Far ahead of any test clock, so suites outside Billing never enter the banner window.
 export const DEFAULT_BILLING_TRIAL = {
@@ -25,12 +38,137 @@ export type BillingTrialDates = {
   trialEndsAt?: Date | string
 }
 
+export type BillingCheckoutAttemptJson = {
+  status: BillingCheckoutStatus
+  paymentMethod: PaymentMethodType
+  expiresAt: string
+  url?: string
+}
+
+export type BillingPaymentMethodJson = {
+  type: PaymentMethodType
+  status: PaymentMethodStatus
+  brand?: string
+  lastFourDigits?: string
+  expirationMonth?: number
+  expirationYear?: number
+}
+
+export type BillingProfileJson = {
+  id: string
+  establishmentId: string
+  holderType: 'individual' | 'company'
+  holderName: string
+  taxId: string
+  billingEmail: string
+  phone: string
+  address: {
+    postalCode: string
+    street: string
+    number: string
+    complement?: string
+    neighborhood: string
+    city: string
+    state: string
+    country: 'BR'
+  }
+  createdAt: string
+  updatedAt: string
+}
+
+export const CARD_PAYMENT_METHOD: BillingPaymentMethodJson = {
+  type: PaymentMethodType.Card,
+  status: PaymentMethodStatus.Active,
+  brand: 'VISA',
+  lastFourDigits: '4242',
+  expirationMonth: 8,
+  expirationYear: 2029,
+}
+
+export function automaticPixPaymentMethod(
+  status: PaymentMethodStatus = PaymentMethodStatus.Active,
+): BillingPaymentMethodJson {
+  return { type: PaymentMethodType.AutomaticPix, status }
+}
+
+export const BILLING_PROFILE: BillingProfileJson = {
+  id: '8f0e1c2a-4b5d-4c6e-9f70-1a2b3c4d5e6f',
+  establishmentId: '2b7e8d4c-1a3f-4e5b-8c9d-0f1e2d3c4b5a',
+  holderType: 'company',
+  holderName: 'Sorveteria Gelato Ltda',
+  taxId: '11222333000181',
+  billingEmail: 'financeiro@gelato.com.br',
+  phone: '11987654321',
+  address: {
+    postalCode: '01310100',
+    street: 'Avenida Paulista',
+    number: '1000',
+    complement: 'Sala 12',
+    neighborhood: 'Bela Vista',
+    city: 'São Paulo',
+    state: 'SP',
+    country: 'BR',
+  },
+  createdAt: '2026-05-20T12:00:00.000Z',
+  updatedAt: '2026-05-20T12:00:00.000Z',
+}
+
+export function openCheckoutAttempt(
+  overrides: Partial<BillingCheckoutAttemptJson> = {},
+): BillingCheckoutAttemptJson {
+  const paymentMethod = overrides.paymentMethod ?? PaymentMethodType.Card
+
+  return {
+    status: BillingCheckoutStatus.Open,
+    paymentMethod,
+    expiresAt: '2026-06-05T18:05:00.000Z',
+    url:
+      paymentMethod === PaymentMethodType.Card
+        ? ASAAS_CARD_CHECKOUT_URL
+        : ASAAS_PIX_CHECKOUT_URL,
+    ...overrides,
+  }
+}
+
+type BillingSummaryExtras = {
+  latestCheckout?: BillingCheckoutAttemptJson
+}
+
+export type BillingPendingOptions = BillingTrialDates & {
+  origin: 'trial' | 'blocked'
+  latestCheckout?: BillingCheckoutAttemptJson
+}
+
+export type BillingActiveOptions = BillingTrialDates & {
+  currentPeriodStartedAt?: string
+  currentPeriodEndsAt?: string
+  paymentMethod?: BillingPaymentMethodJson
+  latestCheckout?: BillingCheckoutAttemptJson
+}
+
+type BillingTrialState = {
+  trialStartedAt: string
+  trialEndsAt: string
+}
+
 export type BillingMockState =
-  | { kind: 'trial'; trialStartedAt: string; trialEndsAt: string }
-  | { kind: 'blocked-after-trial'; trialStartedAt: string; trialEndsAt: string }
+  | ({ kind: 'trial' } & BillingTrialState & BillingSummaryExtras)
+  | ({ kind: 'blocked-after-trial' } & BillingTrialState & BillingSummaryExtras)
   | { kind: 'blocked-email-used' }
   | { kind: 'pending' }
   | { kind: 'unavailable'; status: number }
+  | ({
+      kind: 'initial-payment-pending'
+      origin: 'trial' | 'blocked'
+    } & BillingTrialState &
+      BillingSummaryExtras)
+  | ({
+      kind: 'active'
+      currentPeriodStartedAt: string
+      currentPeriodEndsAt: string
+      paymentMethod: BillingPaymentMethodJson
+    } & BillingTrialState &
+      BillingSummaryExtras)
 
 export type BillingSubscriptionSummaryJson = {
   status: string
@@ -40,26 +178,69 @@ export type BillingSubscriptionSummaryJson = {
   trialStartedAt?: string
   trialEndsAt?: string
   trialUsedByEmail: boolean
+  currentPeriodStartedAt?: string
+  currentPeriodEndsAt?: string
+  paymentMethod?: BillingPaymentMethodJson
+  latestCheckout?: BillingCheckoutAttemptJson
 }
+
+export type BillingRequestRecord = {
+  method: string
+  url: URL
+  body?: unknown
+}
+
+export type BillingFailureResponse = { status: number; message: string }
+
+export type BillingStartCheckoutResponse =
+  | { status?: 201; checkoutUrl: string }
+  | BillingFailureResponse
 
 export type BillingModuleFixture = {
   accessRequests: URL[]
   summaryRequests: URL[]
+  profileReads: URL[]
+  profileSaves: BillingRequestRecord[]
+  checkoutRequests: BillingRequestRecord[]
   install: () => Promise<void>
-  mockTrial: (dates?: BillingTrialDates) => Promise<void>
-  mockBlockedAfterTrial: (dates?: BillingTrialDates) => Promise<void>
+  mockTrial: (dates?: BillingTrialDates, extras?: BillingSummaryExtras) => Promise<void>
+  mockBlockedAfterTrial: (
+    dates?: BillingTrialDates,
+    extras?: BillingSummaryExtras,
+  ) => Promise<void>
   mockBlockedEmailUsed: () => Promise<void>
   mockPending: () => Promise<void>
   mockPendingThenTrial: (
     options?: BillingTrialDates & { pendingReads?: number },
   ) => Promise<void>
+  mockInitialPaymentPending: (options: BillingPendingOptions) => Promise<void>
+  mockActive: (options?: BillingActiveOptions) => Promise<void>
+  mockActiveAfterSummaryReads: (
+    reads: number,
+    options?: BillingActiveOptions,
+  ) => Promise<void>
   mockUnavailable: (status?: number) => Promise<void>
   mockPaymentRequired: (url: string | RegExp) => Promise<{ requests: URL[] }>
+  mockBillingProfile: (profile: BillingProfileJson | null) => void
+  mockSaveBillingProfile: (failure?: BillingFailureResponse) => void
+  mockStartCheckout: (
+    response?: BillingStartCheckoutResponse,
+    options?: { isHeld?: boolean },
+  ) => { release: () => void }
 }
 
 export function billingAccessResponse(state: BillingMockState): BillingAccess {
-  if (state.kind === 'trial') {
-    return { level: BillingAccessLevel.Full, status: SubscriptionStatus.Trial }
+  if (state.kind === 'trial' || state.kind === 'active') {
+    return { level: BillingAccessLevel.Full, status: state.kind }
+  }
+  if (state.kind === 'initial-payment-pending') {
+    return {
+      level:
+        state.origin === 'trial'
+          ? BillingAccessLevel.Full
+          : BillingAccessLevel.Restricted,
+      status: SubscriptionStatus.InitialPaymentPending,
+    }
   }
 
   return {
@@ -69,20 +250,34 @@ export function billingAccessResponse(state: BillingMockState): BillingAccess {
   }
 }
 
+function hasTrialDates(
+  state: BillingMockState,
+): state is Extract<BillingMockState, BillingTrialState> {
+  return 'trialStartedAt' in state
+}
+
 export function subscriptionSummaryResponse(
   state: BillingMockState,
 ): BillingSubscriptionSummaryJson {
-  const hasTrialDates = state.kind === 'trial' || state.kind === 'blocked-after-trial'
-
   return {
     status: billingAccessResponse(state).status,
     planCode: ScoopsCompletePlan.code,
     planName: ScoopsCompletePlan.name,
     monthlyPrice: ScoopsCompletePlan.monthlyPrice,
-    ...(hasTrialDates
+    ...(hasTrialDates(state)
       ? { trialStartedAt: state.trialStartedAt, trialEndsAt: state.trialEndsAt }
       : {}),
     trialUsedByEmail: state.kind === 'blocked-email-used',
+    ...(state.kind === 'active'
+      ? {
+          currentPeriodStartedAt: state.currentPeriodStartedAt,
+          currentPeriodEndsAt: state.currentPeriodEndsAt,
+          paymentMethod: state.paymentMethod,
+        }
+      : {}),
+    ...('latestCheckout' in state && state.latestCheckout
+      ? { latestCheckout: state.latestCheckout }
+      : {}),
   }
 }
 
@@ -118,11 +313,60 @@ function endedTrialDates(dates: BillingTrialDates) {
   return trialDates({ trialEndsAt: new Date(Date.now() - DAY_IN_MS) })
 }
 
+function activeState(
+  previousDates: BillingTrialDates,
+  {
+    currentPeriodStartedAt = '2026-06-05T00:00:00.000Z',
+    currentPeriodEndsAt = '2026-07-05T00:00:00.000Z',
+    paymentMethod = CARD_PAYMENT_METHOD,
+    latestCheckout,
+    ...dates
+  }: BillingActiveOptions,
+): BillingMockState {
+  return {
+    kind: 'active',
+    ...trialDates({ ...previousDates, ...dates }),
+    currentPeriodStartedAt,
+    currentPeriodEndsAt,
+    paymentMethod,
+    ...(latestCheckout ? { latestCheckout } : {}),
+  }
+}
+
+function failureBody({ status, message }: BillingFailureResponse) {
+  return JSON.stringify({ statusCode: status, message })
+}
+
+function isApiRequest(route: Route) {
+  return ['fetch', 'xhr'].includes(route.request().resourceType())
+}
+
+function recordRequest(route: Route): BillingRequestRecord {
+  const request = route.request()
+  const record: BillingRequestRecord = {
+    method: request.method(),
+    url: new URL(request.url()),
+  }
+  if (request.postData()) record.body = request.postDataJSON()
+
+  return record
+}
+
 export const BillingModuleFixture = (page: Page): BillingModuleFixture => {
   let state: BillingMockState = { kind: 'trial', ...DEFAULT_BILLING_TRIAL }
   let upcomingTrial: { dates: BillingTrialDates; pendingReads: number } | undefined
+  let upcomingState: { servedReads: number; next: BillingMockState } | undefined
+  let billingProfile: BillingProfileJson | null = null
+  let saveFailure: BillingFailureResponse | undefined
+  let checkoutResponse: BillingStartCheckoutResponse = {
+    checkoutUrl: ASAAS_CARD_CHECKOUT_URL,
+  }
+  let checkoutGate: Promise<void> | undefined
   const accessRequests: URL[] = []
   const summaryRequests: URL[] = []
+  const profileReads: URL[] = []
+  const profileSaves: BillingRequestRecord[] = []
+  const checkoutRequests: BillingRequestRecord[] = []
 
   // Page headers win over the context headers that the identity fixture replaces.
   async function apply(nextState: BillingMockState) {
@@ -132,6 +376,7 @@ export const BillingModuleFixture = (page: Page): BillingModuleFixture => {
 
   async function switchTo(nextState: BillingMockState) {
     upcomingTrial = undefined
+    upcomingState = undefined
     await apply(nextState)
   }
 
@@ -145,9 +390,22 @@ export const BillingModuleFixture = (page: Page): BillingModuleFixture => {
     await switchTo({ kind: 'trial', ...trialDates(upcomingTrial.dates) })
   }
 
+  // The summary is read by the page, the banner and the return message alike.
+  async function advanceUpcomingState() {
+    if (!upcomingState) return
+    if (upcomingState.servedReads > 0) {
+      upcomingState.servedReads -= 1
+      return
+    }
+
+    const { next } = upcomingState
+    upcomingState = undefined
+    await apply(next)
+  }
+
   // A page route, because the analytics catch-all page route skips context routes.
   async function handleSubscriptionRead(route: Route) {
-    if (!['fetch', 'xhr'].includes(route.request().resourceType())) {
+    if (!isApiRequest(route)) {
       await route.fallback()
       return
     }
@@ -159,6 +417,7 @@ export const BillingModuleFixture = (page: Page): BillingModuleFixture => {
       await advancePendingTrial()
     } else {
       summaryRequests.push(url)
+      await advanceUpcomingState()
     }
 
     if (state.kind === 'unavailable') {
@@ -182,21 +441,115 @@ export const BillingModuleFixture = (page: Page): BillingModuleFixture => {
     })
   }
 
+  async function handleBillingProfile(route: Route) {
+    if (!isApiRequest(route)) {
+      await route.fallback()
+      return
+    }
+
+    const record = recordRequest(route)
+    if (record.method === 'GET') {
+      profileReads.push(record.url)
+      if (!billingProfile) {
+        await route.fulfill({
+          contentType: 'application/json',
+          body: failureBody({
+            status: HTTP_NOT_FOUND,
+            message: 'Dados de faturamento não encontrados.',
+          }),
+          status: HTTP_NOT_FOUND,
+        })
+        return
+      }
+      await route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify(billingProfile),
+        status: 200,
+      })
+      return
+    }
+
+    profileSaves.push(record)
+    if (saveFailure) {
+      await route.fulfill({
+        contentType: 'application/json',
+        body: failureBody(saveFailure),
+        status: saveFailure.status,
+      })
+      return
+    }
+
+    const saved = {
+      ...BILLING_PROFILE,
+      ...(billingProfile ?? {}),
+      ...(record.body as object),
+      updatedAt: new Date().toISOString(),
+    } as BillingProfileJson
+    billingProfile = saved
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify(saved),
+      status: 200,
+    })
+  }
+
+  async function handleStartCheckout(route: Route) {
+    if (!isApiRequest(route)) {
+      await route.fallback()
+      return
+    }
+
+    checkoutRequests.push(recordRequest(route))
+    await checkoutGate
+    if ('checkoutUrl' in checkoutResponse) {
+      await route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ checkoutUrl: checkoutResponse.checkoutUrl }),
+        status: HTTP_CREATED,
+      })
+      return
+    }
+
+    await route.fulfill({
+      contentType: 'application/json',
+      body: failureBody(checkoutResponse),
+      status: checkoutResponse.status,
+    })
+  }
+
+  async function handleAsaasPage(route: Route) {
+    await route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><meta charset="utf-8"><title>Asaas</title><h1>Página segura do Asaas</h1>',
+      status: 200,
+    })
+  }
+
   return {
     accessRequests,
     summaryRequests,
+    profileReads,
+    profileSaves,
+    checkoutRequests,
 
     async install() {
       await apply(state)
       await page.route(SUBSCRIPTION_READ_URL, handleSubscriptionRead)
+      await page.route(BILLING_PROFILE_URL, handleBillingProfile)
+      await page.route(START_CHECKOUT_URL, handleStartCheckout)
+      await page.route(ASAAS_PAGE_URL, handleAsaasPage)
     },
 
-    async mockTrial(dates = {}) {
-      await switchTo({ kind: 'trial', ...trialDates(dates) })
+    async mockTrial(dates = {}, extras = {}) {
+      await switchTo({ kind: 'trial', ...trialDates(dates), ...extras })
     },
 
-    async mockBlockedAfterTrial(dates = {}) {
-      await switchTo({ kind: 'blocked-after-trial', ...endedTrialDates(dates) })
+    async mockBlockedAfterTrial(dates = {}, extras = {}) {
+      await switchTo({
+        kind: 'blocked-after-trial',
+        ...endedTrialDates(dates),
+        ...extras,
+      })
     },
 
     async mockBlockedEmailUsed() {
@@ -212,6 +565,27 @@ export const BillingModuleFixture = (page: Page): BillingModuleFixture => {
       upcomingTrial = { dates, pendingReads }
     },
 
+    async mockInitialPaymentPending({ origin, latestCheckout, ...dates }) {
+      await switchTo({
+        kind: 'initial-payment-pending',
+        origin,
+        ...(origin === 'trial' ? trialDates(dates) : endedTrialDates(dates)),
+        ...(latestCheckout ? { latestCheckout } : {}),
+      })
+    },
+
+    async mockActive(options = {}) {
+      await switchTo(activeState({}, options))
+    },
+
+    // The current state serves `reads` more summary reads; the next one is already active.
+    async mockActiveAfterSummaryReads(reads, options = {}) {
+      const dates = hasTrialDates(state)
+        ? { trialStartedAt: state.trialStartedAt, trialEndsAt: state.trialEndsAt }
+        : {}
+      upcomingState = { servedReads: reads, next: activeState(dates, options) }
+    },
+
     async mockUnavailable(status = 500) {
       await switchTo({ kind: 'unavailable', status })
     },
@@ -220,7 +594,7 @@ export const BillingModuleFixture = (page: Page): BillingModuleFixture => {
       const requests: URL[] = []
 
       await page.route(pattern, async (route) => {
-        if (!['fetch', 'xhr'].includes(route.request().resourceType())) {
+        if (!isApiRequest(route)) {
           await route.fallback()
           return
         }
@@ -243,6 +617,26 @@ export const BillingModuleFixture = (page: Page): BillingModuleFixture => {
       })
 
       return { requests }
+    },
+
+    mockBillingProfile(profile) {
+      billingProfile = profile
+    },
+
+    mockSaveBillingProfile(failure) {
+      saveFailure = failure
+    },
+
+    mockStartCheckout(response = { checkoutUrl: ASAAS_CARD_CHECKOUT_URL }, options = {}) {
+      checkoutResponse = response
+      let release = () => {}
+      checkoutGate = options.isHeld
+        ? new Promise<void>((resolve) => {
+            release = resolve
+          })
+        : undefined
+
+      return { release }
     },
   }
 }

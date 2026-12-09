@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      VITE_SCOOPS_SERVER_APP_URL: http://127.0.0.1:3336
+      VITE_SCOOPS_SERVER_APP_URL: http://127.0.0.1:4444
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -71,7 +71,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      VITE_SCOOPS_SERVER_APP_URL: http://127.0.0.1:3336
+      VITE_SCOOPS_SERVER_APP_URL: http://127.0.0.1:4444
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -101,7 +101,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      VITE_SCOOPS_SERVER_APP_URL: http://127.0.0.1:3336
+      VITE_SCOOPS_SERVER_APP_URL: http://127.0.0.1:4444
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -131,7 +131,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      VITE_SCOOPS_SERVER_APP_URL: http://127.0.0.1:3336
+      VITE_SCOOPS_SERVER_APP_URL: http://127.0.0.1:4444
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -220,7 +220,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     env:
-      VITE_SCOOPS_SERVER_APP_URL: http://127.0.0.1:3336
+      VITE_SCOOPS_SERVER_APP_URL: http://127.0.0.1:4444
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -253,7 +253,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      VITE_SCOOPS_SERVER_APP_URL: http://127.0.0.1:3336
+      VITE_SCOOPS_SERVER_APP_URL: http://127.0.0.1:4444
     steps:
       - name: Checkout
         uses: actions/checkout@v7

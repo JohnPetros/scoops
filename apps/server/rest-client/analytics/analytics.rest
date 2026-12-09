@@ -1,4 +1,4 @@
-@baseUrl = http://localhost:3336
+@baseUrl = http://localhost:4444
 @sessionCookie = replace-with-manager-session-cookie
 
 ### Sales analytics (today)

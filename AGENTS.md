@@ -166,7 +166,7 @@ deployed environment unless the task requests it.
    `docker compose ps` and verify the relevant health endpoints before running the
    Playwright CLI flow. Default local endpoints are PostgreSQL at
    `postgresql://postgres:postgres@localhost:54322/postgres`, the server at
-   `http://localhost:3336`, the web app at `http://localhost:4000`, and Mailpit
+   `http://localhost:4444`, the web app at `http://localhost:4000`, and Mailpit
    at `http://localhost:54324`.
    For authenticated flows, verify that the local Manager and Operator seed
    accounts exist, then sign in through the Playwright CLI. If they do not exist,

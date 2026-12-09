@@ -470,7 +470,8 @@ the technical capability is intentionally shared by several modules.
 | PostHog | Shared Web product-telemetry provision | Explicit browser feature visits and workflow observations behind a provider-neutral contract; independent of customer-facing Analytics reporting. |
 
 Adapters translate provider responses and errors into core contracts. Webhooks
-require signature verification, runtime validation, deduplication, and an
+require authenticity verification (a provider signature, or a shared token
+compared in constant time), runtime validation, deduplication, and an
 idempotent application operation. Provider outages must not corrupt local state;
 timeouts, retries, fallback, and operator visibility are explicit.
 

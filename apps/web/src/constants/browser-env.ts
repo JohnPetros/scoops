@@ -1,6 +1,6 @@
 import { browserEnvSchema } from '@scoops/validation'
 
-const DEFAULT_SERVER_APP_URL = 'http://localhost:3336'
+const DEFAULT_SERVER_APP_URL = 'http://localhost:4444'
 const LOOPBACK_HOSTNAMES = ['localhost', '127.0.0.1', '::1']
 
 const BROWSER_ENV_INPUT = {
@@ -21,7 +21,7 @@ const BROWSER_ENV_INPUT = {
 function getDefaultServerAppUrl(): string {
   const hostname = getBrowserHostname()
   return isLoopbackHostname(hostname)
-    ? `http://${formatHostnameForUrl(hostname)}:3336`
+    ? `http://${formatHostnameForUrl(hostname)}:4444`
     : DEFAULT_SERVER_APP_URL
 }
 

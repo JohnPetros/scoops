@@ -1,2 +1,6 @@
 export * from './get-billing-access.controller'
+export * from './get-billing-profile.controller'
 export * from './get-current-subscription.controller'
+export * from './receive-asaas-webhook.controller'
+export * from './save-billing-profile.controller'
+export * from './start-billing-checkout.controller'

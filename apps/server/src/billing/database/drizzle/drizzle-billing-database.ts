@@ -5,12 +5,13 @@ import type {
 import { ConflictError } from '@scoops/core/shared/domain/errors'
 import { Inject, Injectable } from '@nestjs/common'
 
+import { DrizzleBillingAcceptancesRepository } from '@/billing/database/drizzle/repositories/drizzle-billing-acceptances-repository'
+import { DrizzleBillingCheckoutsRepository } from '@/billing/database/drizzle/repositories/drizzle-billing-checkouts-repository'
+import { DrizzleBillingProfilesRepository } from '@/billing/database/drizzle/repositories/drizzle-billing-profiles-repository'
+import { DrizzleBillingProviderEventsRepository } from '@/billing/database/drizzle/repositories/drizzle-billing-provider-events-repository'
 import { DrizzleSubscriptionsRepository } from '@/billing/database/drizzle/repositories/drizzle-subscriptions-repository'
 import { DrizzleTrialEligibilitiesRepository } from '@/billing/database/drizzle/repositories/drizzle-trial-eligibilities-repository'
 import {
-  UnavailableBillingAcceptancesRepository,
-  UnavailableBillingProfilesRepository,
-  UnavailableBillingProviderEventsRepository,
   UnavailableChargesRepository,
   UnavailableFiscalDocumentsRepository,
 } from '@/billing/database/drizzle/repositories/unavailable-billing-repositories'
@@ -76,10 +77,23 @@ export class DrizzleBillingDatabase implements BillingDatabase {
       ),
       eventsRepository: new DrizzleEventsRepository(this.drizzleClient, transaction),
       chargesRepository: new UnavailableChargesRepository(),
-      billingProfilesRepository: new UnavailableBillingProfilesRepository(),
+      billingProfilesRepository: new DrizzleBillingProfilesRepository(
+        this.drizzleClient,
+        transaction,
+      ),
       fiscalDocumentsRepository: new UnavailableFiscalDocumentsRepository(),
-      billingAcceptancesRepository: new UnavailableBillingAcceptancesRepository(),
-      billingProviderEventsRepository: new UnavailableBillingProviderEventsRepository(),
+      billingAcceptancesRepository: new DrizzleBillingAcceptancesRepository(
+        this.drizzleClient,
+        transaction,
+      ),
+      billingCheckoutsRepository: new DrizzleBillingCheckoutsRepository(
+        this.drizzleClient,
+        transaction,
+      ),
+      billingProviderEventsRepository: new DrizzleBillingProviderEventsRepository(
+        this.drizzleClient,
+        transaction,
+      ),
     }
   }
 

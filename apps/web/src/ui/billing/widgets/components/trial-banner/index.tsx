@@ -34,6 +34,7 @@ export const TrialBanner = () => {
           'h-11 w-full gap-1.5 px-3.5 font-bold shadow-primary sm:h-9 sm:w-auto sm:text-[13px]',
         )}
         route='subscription'
+        search={{ checkout: 'start' }}
       >
         <Icon className='size-3.5' name='sparkles' />
         Assinar agora

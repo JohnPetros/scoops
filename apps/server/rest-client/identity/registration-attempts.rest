@@ -1,4 +1,4 @@
-@baseUrl = http://localhost:3336
+@baseUrl = http://localhost:4444
 @confirmationToken = replace-with-the-43-character-confirmation-token
 @password = NewPassword123!
 @email = manager@example.com

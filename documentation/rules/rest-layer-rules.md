@@ -265,6 +265,12 @@ Implementations belong in the application adapter layer, under
 - contain no business decisions, authentication state, caching, or persistence
   logic.
 
+A public, credential-free read endpoint of a third party that the browser calls directly,
+such as the ViaCEP postal-code lookup, is the one exception to the delegation bullet: its
+service, named for the lookup instead of a module, wraps that endpoint through a second
+`RestClient` created without credentials, as `provision-layer-rules.md` describes. The
+credential rule below applies to calls to the Scoops server.
+
 Use a factory so the transport dependency can be replaced in tests or configured
 at the application boundary:
 

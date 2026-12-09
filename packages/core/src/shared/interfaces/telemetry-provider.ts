@@ -9,6 +9,13 @@ type OperationalHttpMethod =
   | 'PUT'
   | 'DELETE'
 type OperationalSignal = 'job_telemetry_failure'
+type OperationalDependency = 'billing-provider'
+type OperationalProviderOperation =
+  | 'saveCustomer'
+  | 'createCheckout'
+  | 'cancelCheckout'
+  | 'findCheckoutPayment'
+  | 'findPaymentMethod'
 
 type TelemetryContext = {
   route?: string
@@ -32,6 +39,13 @@ export interface TelemetryProvider {
     functionId: string
     outcome: OperationalOutcome
     durationMs: number
+  }): void
+  recordProviderCall(input: {
+    dependency: OperationalDependency
+    operation: OperationalProviderOperation
+    outcome: OperationalOutcome
+    durationMs: number
+    errorClass?: string
   }): void
   logWarning(context: TelemetryContext): void
   logError(context: TelemetryContext): void

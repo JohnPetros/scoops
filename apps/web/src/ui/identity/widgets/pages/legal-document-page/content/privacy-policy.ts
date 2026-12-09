@@ -1,3 +1,5 @@
+import { BillingLegalDocumentVersions } from '@scoops/core/billing/domain/structures'
+
 import type { LegalDocument } from '../types/legal-document'
 
 export const PRIVACY_POLICY: LegalDocument = {
@@ -5,8 +7,8 @@ export const PRIVACY_POLICY: LegalDocument = {
   description:
     'Entenda como os dados pessoais são utilizados no Scoops e como exercer seus direitos.',
   route: 'privacyPolicy',
-  version: '0.1 — minuta',
-  updatedAt: '11 de outubro de 2026',
+  version: BillingLegalDocumentVersions.privacyPolicy,
+  updatedAt: '7 de dezembro de 2026',
   sections: [
     {
       id: 'responsaveis-pelos-dados',
@@ -28,7 +30,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Operação: cadastros, receitas, estoque, produção, pedidos e indicadores, incluindo identificação de quem realizou ações e seus horários.',
         'Comunicações: destinatários, mensagens de acesso e operação, notificações internas e estado individual de leitura.',
         'Atendimento e segurança: informações enviadas ao suporte e registros técnicos necessários à análise de falhas, acessos e incidentes.',
-        'Na futura contratação paga: titular, CPF/CNPJ, telefone, endereço, e-mail financeiro, referências de pagamento, cobranças, documentos fiscais da assinatura e evidências de aceite, incluindo versão, data, horário e IP.',
+        'Contratação paga: titular, CPF/CNPJ, telefone, endereço, e-mail financeiro, referências do Asaas (cliente, assinatura, cobrança e forma de pagamento, como bandeira e últimos quatro dígitos do cartão) e evidências de aceite, incluindo versão dos documentos, usuário, data, horário e IP.',
       ],
     },
     {
@@ -45,7 +47,8 @@ export const PRIVACY_POLICY: LegalDocument = {
       title: '4. Fornecedores e compartilhamento',
       paragraphs: [
         'Fornecedores apoiam hospedagem, banco de dados, tarefas, e-mails e diagnóstico de falhas. A infraestrutura documentada utiliza Supabase, Inngest, Resend e Sentry. A migração para Hostinger está planejada; a lista final deve refletir os serviços efetivamente utilizados.',
-        'Asaas é o fornecedor previsto para a futura cobrança da assinatura. Quando ativado, seu fluxo tratará os dados necessários a pagamentos e obrigações associadas. Não há processamento de pagamentos dos consumidores da loja pelo Scoops.',
+        'O Asaas processa a cobrança da assinatura do Scoops. Para isso, recebe do Scoops os dados de faturamento do titular e coleta diretamente, em sua página segura, os dados do cartão ou a autorização do Pix Automático, que o Scoops não recebe. O Asaas também pode enviar ao e-mail financeiro avisos e comprovantes das cobranças. Não há processamento de pagamentos dos consumidores da loja pelo Scoops.',
+        'Ao preencher o CEP do endereço de faturamento, o navegador consulta o serviço ViaCEP (viacep.com.br), que recebe o CEP digitado e o endereço IP do usuário para sugerir o endereço. Nenhum outro dado de faturamento é enviado ao ViaCEP.',
         'Dados também podem ser apresentados a profissionais autorizados ou autoridades quando houver obrigação legal ou necessidade de defesa de direitos. O acesso deve ficar limitado à finalidade correspondente.',
       ],
     },

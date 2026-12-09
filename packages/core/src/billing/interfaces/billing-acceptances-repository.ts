@@ -8,4 +8,5 @@ export interface BillingAcceptancesRepository {
   findLatestByEstablishmentId(
     establishmentId: string,
   ): Promise<BillingAcceptance | undefined>
+  removeAll(): Promise<void>
 }

@@ -6,11 +6,25 @@ export const subscriptionSummaryMapper = (value: unknown): SubscriptionSummary =
   const result = subscriptionSummaryResponseSchema.safeParse(value)
   if (!result.success) throw new AppError('A resposta da assinatura é inválida.')
 
-  const { trialStartedAt, trialEndsAt, ...summary } = result.data
+  const {
+    trialStartedAt,
+    trialEndsAt,
+    currentPeriodStartedAt,
+    currentPeriodEndsAt,
+    latestCheckout,
+    ...summary
+  } = result.data
 
   return {
     ...summary,
     trialStartedAt: trialStartedAt ? new Date(trialStartedAt) : undefined,
     trialEndsAt: trialEndsAt ? new Date(trialEndsAt) : undefined,
+    currentPeriodStartedAt: currentPeriodStartedAt
+      ? new Date(currentPeriodStartedAt)
+      : undefined,
+    currentPeriodEndsAt: currentPeriodEndsAt ? new Date(currentPeriodEndsAt) : undefined,
+    latestCheckout: latestCheckout
+      ? { ...latestCheckout, expiresAt: new Date(latestCheckout.expiresAt) }
+      : undefined,
   }
 }

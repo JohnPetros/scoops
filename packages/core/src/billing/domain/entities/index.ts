@@ -1,4 +1,5 @@
 export * from '#billing/domain/entities/billing-acceptance.ts'
+export * from '#billing/domain/entities/billing-checkout.ts'
 export * from '#billing/domain/entities/billing-profile.ts'
 export * from '#billing/domain/entities/charge.ts'
 export * from '#billing/domain/entities/fiscal-document.ts'

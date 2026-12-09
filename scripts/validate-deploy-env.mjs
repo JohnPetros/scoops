@@ -22,7 +22,12 @@ const SCHEMA_MODULES = {
 
 // Settings whose schema defaults point at local services, so a deploy must set them.
 const REQUIRED_SETTINGS = {
-  server: ['SCOOPS_SERVER_APP_MODE', 'SCOOPS_SERVER_APP_URL', 'SCOOPS_WEB_APP_URL'],
+  server: [
+    'SCOOPS_SERVER_APP_MODE',
+    'SCOOPS_SERVER_APP_URL',
+    'SCOOPS_WEB_APP_URL',
+    'ASAAS_API_URL',
+  ],
   web: [
     'SCOOPS_WEB_APP_MODE',
     'VITE_SCOOPS_WEB_APP_MODE',
@@ -46,6 +51,18 @@ const MODE_SETTINGS = {
 // schema and only issues about the settings it contains apply. The web file is
 // complete, because the web build reads every setting from the workflow.
 const PARTIAL_APPS = new Set(['server'])
+
+// The schema runs its cross-field checks (such as the Asaas URL per mode) only when
+// every required setting parses, so the secrets that live only in Coolify get a
+// valid stand-in while absent. Issues about absent names are dropped afterwards.
+const SERVER_SECRET_STAND_INS = {
+  SCOOPS_PDV_PREVIEW_TOKEN_SECRET: 'x'.repeat(32),
+  SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET: 'x'.repeat(32),
+  BETTER_AUTH_SECRET: 'x'.repeat(32),
+  ASAAS_API_KEY: 'x',
+  ASAAS_WEBHOOK_TOKEN: 'x'.repeat(32),
+  RESEND_API_KEY: 'x',
+}
 
 // The Vite config maps these settings onto the browser schema the same way.
 const BROWSER_SETTING_NAMES = {
@@ -112,7 +129,11 @@ function findSchemaIssues(app, env, releaseSha, schema) {
   const input =
     app === 'web'
       ? toBrowserEnv(env)
-      : { ...env, SCOOPS_RELEASE_SHA: env.SCOOPS_RELEASE_SHA ?? releaseSha }
+      : {
+          ...SERVER_SECRET_STAND_INS,
+          ...env,
+          SCOOPS_RELEASE_SHA: env.SCOOPS_RELEASE_SHA ?? releaseSha,
+        }
   const result = schema.safeParse(input)
   if (result.success) return []
 

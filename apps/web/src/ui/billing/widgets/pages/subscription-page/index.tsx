@@ -1,8 +1,13 @@
 import { BillingErrorState } from '@/ui/billing/widgets/components/billing-error-state'
 import { BillingLoadingState } from '@/ui/billing/widgets/components/billing-loading-state'
 import { BillingPageHeader } from '@/ui/billing/widgets/components/billing-page-header'
+import { BillingDetailsDialog } from '@/ui/billing/widgets/components/billing-details-dialog'
+import { CheckoutSummaryDialog } from '@/ui/billing/widgets/components/checkout-summary-dialog'
 
+import { ActiveView } from './active-view'
 import { BlockedView } from './blocked-view'
+import { CheckoutReturnMessage } from './checkout-return-message'
+import { PendingPaymentView } from './pending-payment-view'
 import { PreparingView } from './preparing-view'
 import { SubscriptionStatusPill } from './subscription-status-pill'
 import { TrialView } from './trial-view'
@@ -12,14 +17,14 @@ export const SubscriptionPage = () => {
   const {
     view,
     statusPill,
-    planName,
-    monthlyPrice,
-    trialEndDate,
-    trialProgress,
-    blockedTitle,
-    checkoutNotice,
+    checkoutReturnMessage,
+    trialView,
+    blockedView,
+    pendingPaymentView,
+    activeView,
+    detailsDialog,
+    summaryDialog,
     handleRetry,
-    handleSubscribe,
   } = useSubscriptionPage()
 
   return (
@@ -31,6 +36,7 @@ export const SubscriptionPage = () => {
         {statusPill && <SubscriptionStatusPill {...statusPill} />}
       </BillingPageHeader>
 
+      {checkoutReturnMessage && <CheckoutReturnMessage {...checkoutReturnMessage} />}
       {view === 'loading' && <BillingLoadingState label='Carregando assinatura...' />}
       {view === 'error' && (
         <BillingErrorState
@@ -39,25 +45,13 @@ export const SubscriptionPage = () => {
         />
       )}
       {view === 'preparing' && <PreparingView />}
-      {view === 'trial' && trialProgress && (
-        <TrialView
-          endDate={trialEndDate}
-          monthlyPrice={monthlyPrice}
-          notice={checkoutNotice}
-          onSubscribe={handleSubscribe}
-          planName={planName}
-          progress={trialProgress}
-        />
-      )}
-      {view === 'blocked' && (
-        <BlockedView
-          monthlyPrice={monthlyPrice}
-          notice={checkoutNotice}
-          onSubscribe={handleSubscribe}
-          planName={planName}
-          title={blockedTitle}
-        />
-      )}
+      {trialView && <TrialView {...trialView} />}
+      {blockedView && <BlockedView {...blockedView} />}
+      {pendingPaymentView && <PendingPaymentView {...pendingPaymentView} />}
+      {activeView && <ActiveView {...activeView} />}
+
+      <BillingDetailsDialog {...detailsDialog} />
+      {summaryDialog && <CheckoutSummaryDialog {...summaryDialog} />}
     </div>
   )
 }

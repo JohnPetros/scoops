@@ -3,6 +3,7 @@ import type { PropsWithChildren, ReactNode } from 'react'
 export type PlanCardProps = PropsWithChildren<{
   aside: ReactNode
   eyebrow: string
+  hasConditions?: boolean
   monthlyPrice: string
   planName: string
 }>
@@ -11,6 +12,7 @@ export const PlanCard = ({
   aside,
   children,
   eyebrow,
+  hasConditions = true,
   monthlyPrice,
   planName,
 }: PlanCardProps) => {
@@ -35,9 +37,11 @@ export const PlanCard = ({
           <p className='text-[13px] font-medium text-muted-foreground'>
             Todos os recursos · usuários, produtos, pedidos e movimentações ilimitados
           </p>
-          <p className='text-xs font-semibold leading-[1.45] text-muted-foreground sm:mt-1.5'>
-            Mensal · impostos inclusos · sem taxa de adesão, cancelamento ou por usuário
-          </p>
+          {hasConditions ? (
+            <p className='text-xs font-semibold leading-[1.45] text-muted-foreground sm:mt-1.5'>
+              Mensal · impostos inclusos · sem taxa de adesão, cancelamento ou por usuário
+            </p>
+          ) : null}
         </div>
         {children}
       </div>

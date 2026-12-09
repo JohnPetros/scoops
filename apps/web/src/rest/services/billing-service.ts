@@ -1,3 +1,4 @@
+import type { BillingProfile } from '@scoops/core/billing/domain/entities'
 import type {
   BillingAccess,
   SubscriptionSummary,
@@ -6,7 +7,12 @@ import type { BillingService as IBillingService } from '@scoops/core/billing/int
 import type { RestClient } from '@scoops/core/shared/interfaces'
 import { RestResponse } from '@scoops/core/shared/responses/rest-response'
 
-import { billingAccessMapper, subscriptionSummaryMapper } from '@/rest/mappers/billing'
+import {
+  billingAccessMapper,
+  billingCheckoutMapper,
+  billingProfileMapper,
+  subscriptionSummaryMapper,
+} from '@/rest/mappers/billing'
 
 export const BillingService = (restClient: RestClient): IBillingService => ({
   async getAccess() {
@@ -25,6 +31,35 @@ export const BillingService = (restClient: RestClient): IBillingService => ({
     }
     return new RestResponse({
       body: subscriptionSummaryMapper(response.body),
+      statusCode: response.statusCode,
+      headers: response.headers,
+    })
+  },
+  async getBillingProfile() {
+    const response = await restClient.get<unknown>('/billing-profile')
+    if (!response.isSuccessful) return response as unknown as RestResponse<BillingProfile>
+    return new RestResponse({
+      body: billingProfileMapper(response.body),
+      statusCode: response.statusCode,
+      headers: response.headers,
+    })
+  },
+  async saveBillingProfile(profile) {
+    const response = await restClient.put<unknown>('/billing-profile', profile)
+    if (!response.isSuccessful) return response as unknown as RestResponse<BillingProfile>
+    return new RestResponse({
+      body: billingProfileMapper(response.body),
+      statusCode: response.statusCode,
+      headers: response.headers,
+    })
+  },
+  async startCheckout(input) {
+    const response = await restClient.post<unknown>('/subscriptions/checkout', input)
+    if (!response.isSuccessful) {
+      return response as unknown as RestResponse<{ checkoutUrl: string }>
+    }
+    return new RestResponse({
+      body: billingCheckoutMapper(response.body),
       statusCode: response.statusCode,
       headers: response.headers,
     })

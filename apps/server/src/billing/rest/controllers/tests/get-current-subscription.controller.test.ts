@@ -1,8 +1,16 @@
-import { SubscriptionStatus } from '@scoops/core/billing/domain/structures'
+import { BillingCheckoutFaker } from '@scoops/core/billing/domain/entities/fakers'
+import {
+  BillingCheckoutStatus,
+  PaymentMethodStatus,
+  PaymentMethodType,
+  SubscriptionStatus,
+} from '@scoops/core/billing/domain/structures'
+import type { BillingCheckoutsRepository } from '@scoops/core/billing/interfaces'
 import { subscriptionSummaryResponseSchema } from '@scoops/validation'
 import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
+import { BILLING_REPOSITORIES } from '@/billing/constants'
 import { BillingModuleFixture } from '@/billing/fixtures/billing-module-fixture'
 import { BetterAuthFixture } from '@/identity/fixtures/better-auth-fixture'
 
@@ -18,10 +26,12 @@ describe('Get Current Subscription Controller [GET /subscriptions/current]', () 
   const accounts = BillingModuleFixture.accounts
   let fixture: BillingModuleFixture
   let auth: BetterAuthFixture
+  let checkouts: BillingCheckoutsRepository
 
   beforeAll(async () => {
     auth = new BetterAuthFixture()
     fixture = await BillingModuleFixture.register(auth)
+    checkouts = fixture.get<BillingCheckoutsRepository>(BILLING_REPOSITORIES.checkouts)
   })
 
   beforeEach(async () => fixture.reset(auth))
@@ -112,5 +122,134 @@ describe('Get Current Subscription Controller [GET /subscriptions/current]', () 
     expect(operatorResponse.status).toBe(403)
     expect(operatorResponse.body).not.toHaveProperty('monthlyPrice')
     expect(anonymousResponse.status).toBe(401)
+  })
+
+  it('reports the latest checkout attempt with its address only while it is open', async () => {
+    const expiresAt = fromNow(1)
+    await fixture.seedSubscription({ trialEndsAt: fromNow(10) })
+    const attempt = await checkouts.add({
+      ...BillingCheckoutFaker.fake({
+        establishmentId: accounts.establishmentId,
+        paymentMethod: PaymentMethodType.Card,
+        status: BillingCheckoutStatus.Open,
+        url: 'https://sandbox.asaas.com/checkoutSession/show?id=chk_open',
+        expiresAt,
+      }),
+    })
+    await checkouts.add(
+      BillingCheckoutFaker.fake({
+        establishmentId: accounts.foreignEstablishmentId,
+        url: 'https://sandbox.asaas.com/checkoutSession/show?id=chk_foreign',
+      }),
+    )
+
+    const openResponse = await getCurrentSubscription(accounts.managerToken)
+    await checkouts.replace(attempt.id, {
+      status: BillingCheckoutStatus.Cancelled,
+      settledAt: fixture.datetimeProvider.now(),
+    })
+    const cancelledResponse = await getCurrentSubscription(accounts.managerToken)
+
+    expect(openResponse.status).toBe(200)
+    expect(openResponse.body.latestCheckout).toStrictEqual({
+      status: 'open',
+      paymentMethod: 'card',
+      expiresAt: expiresAt.toISOString(),
+      url: 'https://sandbox.asaas.com/checkoutSession/show?id=chk_open',
+    })
+    expect(subscriptionSummaryResponseSchema.safeParse(openResponse.body).success).toBe(
+      true,
+    )
+    expect(cancelledResponse.status).toBe(200)
+    expect(cancelledResponse.body.latestCheckout).toStrictEqual({
+      status: 'cancelled',
+      paymentMethod: 'card',
+      expiresAt: expiresAt.toISOString(),
+    })
+    expect(JSON.stringify(cancelledResponse.body)).not.toContain('chk_foreign')
+  })
+
+  it.each([
+    'javascript:alert(document.cookie)',
+    'data:text/html,<script>alert(1)</script>',
+    'ftp://files.example.com/pay',
+    '',
+  ])('refuses %j as the address of the latest checkout', (url) => {
+    const summary = {
+      ...PLAN,
+      status: 'trial',
+      trialUsedByEmail: false,
+      latestCheckout: {
+        status: 'open',
+        paymentMethod: 'card',
+        expiresAt: fromNow(1).toISOString(),
+        url,
+      },
+    }
+
+    expect(subscriptionSummaryResponseSchema.safeParse(summary).success).toBe(false)
+    expect(
+      subscriptionSummaryResponseSchema.safeParse({
+        ...summary,
+        latestCheckout: { ...summary.latestCheckout, url: 'http://127.0.0.1:4010/i/pay' },
+      }).success,
+    ).toBe(true)
+  })
+
+  it('reports the paid period and the payment method of an active shop', async () => {
+    const currentPeriodStartedAt = fromNow(-2)
+    const currentPeriodEndsAt = fromNow(28)
+    await fixture.seedSubscription({
+      status: SubscriptionStatus.Active,
+      currentPeriodStartedAt,
+      currentPeriodEndsAt,
+      paymentMethod: {
+        type: PaymentMethodType.Card,
+        status: PaymentMethodStatus.Active,
+        brand: 'VISA',
+        lastFourDigits: '4242',
+        expirationMonth: 8,
+        expirationYear: 2029,
+      },
+    })
+
+    const response = await getCurrentSubscription(accounts.managerToken)
+
+    expect(response.status).toBe(200)
+    expect(response.body).toMatchObject({
+      status: 'active',
+      currentPeriodStartedAt: currentPeriodStartedAt.toISOString(),
+      currentPeriodEndsAt: currentPeriodEndsAt.toISOString(),
+      paymentMethod: {
+        type: 'card',
+        status: 'active',
+        brand: 'VISA',
+        lastFourDigits: '4242',
+        expirationMonth: 8,
+        expirationYear: 2029,
+      },
+    })
+    expect(response.body).not.toHaveProperty('latestCheckout')
+    expect(subscriptionSummaryResponseSchema.safeParse(response.body).success).toBe(true)
+  })
+
+  it('reports an Automatic Pix method without card fields', async () => {
+    await fixture.seedSubscription({
+      status: SubscriptionStatus.Active,
+      currentPeriodStartedAt: fromNow(-2),
+      currentPeriodEndsAt: fromNow(28),
+      paymentMethod: {
+        type: PaymentMethodType.AutomaticPix,
+        status: PaymentMethodStatus.Pending,
+      },
+    })
+
+    const response = await getCurrentSubscription(accounts.managerToken)
+
+    expect(response.status).toBe(200)
+    expect(response.body.paymentMethod).toStrictEqual({
+      type: 'automatic-pix',
+      status: 'pending',
+    })
   })
 })

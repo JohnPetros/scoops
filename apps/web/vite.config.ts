@@ -19,7 +19,7 @@ const config = defineConfig(({ command, mode }) => {
   const releaseSha = environment.VITE_SCOOPS_RELEASE_SHA
 
   const browserEnvironment = browserEnvSchema.safeParse({
-    scoopsServerAppUrl: environment.VITE_SCOOPS_SERVER_APP_URL ?? 'http://localhost:3336',
+    scoopsServerAppUrl: environment.VITE_SCOOPS_SERVER_APP_URL ?? 'http://localhost:4444',
     scoopsServerApiPrefix: environment.VITE_SCOOPS_SERVER_API_PREFIX ?? '',
     scoopsWebAppMode: webAppMode,
     sentryDsn: environment.VITE_SENTRY_DSN,

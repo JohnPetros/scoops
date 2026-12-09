@@ -167,7 +167,7 @@ test.describe('Blocked module route', () => {
     await signInManager(identityFixture)
     await mockShopSettings(page)
     const paymentRequired = await billingFixture.mockPaymentRequired(
-      /localhost:3336\/products(\?.*)?$/,
+      /localhost:4444\/products(\?.*)?$/,
     )
 
     await page.goto(ROUTES.products)
@@ -186,7 +186,7 @@ test.describe('Blocked module route', () => {
   }) => {
     await signInManager(identityFixture)
     const paymentRequired = await billingFixture.mockPaymentRequired(
-      /localhost:3336\/users(\?.*)?$/,
+      /localhost:4444\/users(\?.*)?$/,
     )
 
     await page.goto(ROUTES.users)

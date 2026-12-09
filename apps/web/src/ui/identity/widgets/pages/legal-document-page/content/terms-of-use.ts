@@ -1,3 +1,5 @@
+import { BillingLegalDocumentVersions } from '@scoops/core/billing/domain/structures'
+
 import type { LegalDocument } from '../types/legal-document'
 
 export const TERMS_OF_USE: LegalDocument = {
@@ -5,8 +7,8 @@ export const TERMS_OF_USE: LegalDocument = {
   description:
     'Conheça as condições de acesso ao Scoops e as responsabilidades de quem utiliza a plataforma.',
   route: 'termsOfUse',
-  version: '0.2 — minuta',
-  updatedAt: '4 de dezembro de 2026',
+  version: BillingLegalDocumentVersions.termsOfUse,
+  updatedAt: '7 de dezembro de 2026',
   sections: [
     {
       id: 'sobre-o-scoops',
@@ -29,9 +31,10 @@ export const TERMS_OF_USE: LegalDocument = {
       id: 'plano-e-assinatura',
       title: '3. Teste, plano e cobrança',
       paragraphs: [
-        'A oferta comercial prevista é o plano Scoops Completo por R$ 99,90 por mês, com impostos inclusos, sem outras taxas, e com usuários, produtos, pedidos e movimentações ilimitados. O teste gratuito dura 14 dias e não exige cartão de crédito. Esses limites comerciais não dispensam o uso regular da plataforma.',
-        'Quando a contratação paga estiver disponível, o checkout informará preço, recorrência, meios de pagamento e condições aplicáveis antes da confirmação. O pagamento confirmado inicia o período mensal contratado. A cobrança recorrente depende da autorização fornecida no fluxo de contratação.',
-        'Recursos de assinatura ainda em implementação não devem ser considerados disponíveis apenas por constarem nesta minuta. Alterações de preço serão comunicadas previamente, respeitando a oferta contratada e a legislação aplicável.',
+        'O plano Scoops Completo custa R$ 99,90 por mês, com impostos inclusos e sem outras taxas, e inclui usuários, produtos, pedidos e movimentações ilimitados. O teste gratuito dura 14 dias e não exige cartão de crédito. Esses limites comerciais não dispensam o uso regular da plataforma.',
+        'Um Gerente contrata o plano na página Assinatura. Antes do pagamento, o resumo mostra o plano, o preço, a cobrança do dia, a recorrência mensal e os dados de faturamento, e pede o aceite destes Termos e da Política de Privacidade. O pagamento é feito por cartão de crédito ou Pix Automático em página segura do Asaas; o Scoops não recebe números de cartão, códigos de segurança nem credenciais bancárias.',
+        'Contratar durante o teste cobra a primeira mensalidade no mesmo dia. A assinatura só é ativada quando o Asaas confirma o pagamento; a partir daí, os dias restantes do teste terminam e o ciclo mensal começa. As mensalidades seguintes vencem todo mês no mesmo dia: no cartão, são cobradas automaticamente; no Pix Automático, são debitadas conforme a autorização dada no aplicativo do banco e, sem essa autorização, chegam como Pix comum para pagamento a cada mês. Alterações de preço serão comunicadas previamente, respeitando a oferta contratada e a legislação aplicável.',
+        'Recursos de assinatura ainda em implementação, como cancelamento e reembolso pela interface, não devem ser considerados disponíveis apenas por constarem nesta minuta.',
       ],
     },
     {

@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { ROUTES } from '../../../src/constants/routes'
+import { BILLING_PROFILE } from '../../fixtures/billing-module-fixture'
 import { establishmentSettingsJson } from '../../fixtures/identity-data-fixtures'
 import type { IdentityModuleFixture } from '../../fixtures/identity-module-fixture'
 import { expect, test } from '../../playwright'
@@ -101,6 +102,7 @@ test.describe('TrialBanner', () => {
     await page.clock.setFixedTime(NOW)
     await signInManager(identityFixture)
     await billingFixture.mockTrial(trialEndingIn(7 * DAY_IN_MS))
+    billingFixture.mockBillingProfile(BILLING_PROFILE)
     const settingsRequests = await mockShopSettings(page)
 
     await page.goto(ROUTES.account)
@@ -111,10 +113,67 @@ test.describe('TrialBanner', () => {
     expect(billingFixture.summaryRequests[0]?.pathname).toBe('/subscriptions/current')
     expect(settingsRequests[0]?.pathname).toBe('/establishments/current')
 
-    await trialBanner(page).getByRole('link', { name: 'Assinar agora' }).click()
+    const action = trialBanner(page).getByRole('link', { name: 'Assinar agora' })
+    await expect(action).toHaveAttribute('href', '/subscription?checkout=start')
+    await action.click()
 
     await expect(page).toHaveURL(/\/subscription\/?$/)
+    const summary = page.getByRole('dialog', { name: 'Confirme sua assinatura' })
+    await expect(summary).toBeVisible()
+    await summary.getByRole('button', { name: 'Voltar' }).click()
+    await expect(summary).toHaveCount(0)
     await expect(trialBanner(page)).toBeVisible()
+  })
+
+  test('opens the checkout summary once and leaves a clean address behind', async ({
+    page,
+    identityFixture,
+    billingFixture,
+  }) => {
+    await page.clock.setFixedTime(NOW)
+    await signInManager(identityFixture)
+    await billingFixture.mockTrial(trialEndingIn(7 * DAY_IN_MS))
+    billingFixture.mockBillingProfile(BILLING_PROFILE)
+    await mockShopSettings(page)
+    await page.goto(ROUTES.account)
+
+    await trialBanner(page).getByRole('link', { name: 'Assinar agora' }).click()
+
+    const summary = page.getByRole('dialog', { name: 'Confirme sua assinatura' })
+    await expect(summary).toBeVisible()
+    await expect(page).toHaveURL(/\/subscription\/?$/)
+    expect(new URL(page.url()).search).toBe('')
+    expect(billingFixture.checkoutRequests).toHaveLength(0)
+    await summary.getByRole('button', { name: 'Voltar' }).click()
+    await expect(summary).toHaveCount(0)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+
+    await page.goBack()
+
+    await expect(page).toHaveURL(/\/account\/?$/)
+  })
+
+  test('asks for the billing data first when the shop has none', async ({
+    page,
+    identityFixture,
+    billingFixture,
+  }) => {
+    await page.clock.setFixedTime(NOW)
+    await signInManager(identityFixture)
+    await billingFixture.mockTrial(trialEndingIn(3 * DAY_IN_MS))
+    billingFixture.mockBillingProfile(null)
+    await mockShopSettings(page)
+    await page.goto(ROUTES.account)
+
+    await trialBanner(page).getByRole('link', { name: 'Assinar agora' }).click()
+
+    await expect(page.getByRole('dialog', { name: 'Dados de faturamento' })).toBeVisible()
+    await expect(
+      page.getByRole('dialog', { name: 'Confirme sua assinatura' }),
+    ).toHaveCount(0)
+    await expect(page).toHaveURL(/\/subscription\/?$/)
+    expect(new URL(page.url()).search).toBe('')
+    expect(billingFixture.profileSaves).toHaveLength(0)
   })
 
   test('counts the last hours as 1 day on the shop date across shell pages', async ({

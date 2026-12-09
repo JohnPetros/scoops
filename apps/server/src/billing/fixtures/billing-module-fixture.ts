@@ -13,12 +13,15 @@ import {
   UserFaker,
 } from '@scoops/core/identity/domain/entities/fakers'
 import { UserProfile } from '@scoops/core/identity/domain/structures'
+import type { TelemetryProvider } from '@scoops/core/shared/interfaces'
 import { eq, sql } from 'drizzle-orm'
 import type { EventPayload, InngestFunction } from 'inngest'
 
 import { BillingModule } from '@/billing/billing.module'
-import { BILLING_REPOSITORIES } from '@/billing/constants'
+import { BILLING_PROVIDERS, BILLING_REPOSITORIES } from '@/billing/constants'
 import { trialEligibilityModel } from '@/billing/database/drizzle/models/trial-eligibility-model'
+import { AsaasStubServer } from '@/billing/fixtures/asaas-stub-server'
+import { AsaasBillingProvider } from '@/billing/provision/asaas-billing-provider'
 import { IDENTITY_PROVIDERS } from '@/identity/constants'
 import { IdentitySeeder } from '@/identity/database/identity-seeder'
 import type { BetterAuthFixture } from '@/identity/fixtures/better-auth-fixture'
@@ -30,6 +33,8 @@ import { InngestFixture } from '@/shared/messaging/inngest/inngest-fixture'
 import type { InngestJob } from '@/shared/messaging/inngest/inngest-job'
 import { InngestModule } from '@/shared/messaging/inngest/inngest.module'
 import { DatetimeProvider } from '@/shared/provision/datetime/datetime-provider'
+import { EnvProvider } from '@/shared/provision/env/env-provider'
+import { TELEMETRY } from '@/shared/provision/telemetry/sentry-telemetry-provider'
 import { RestFixture } from '@/shared/rest/tests/rest-fixture'
 import { SharedModule } from '@/shared/shared.module'
 
@@ -42,12 +47,21 @@ const BILLING_FIXTURE_IMPORTS = [
   InngestModule.forRoot({ functions: [] }),
 ]
 
+const ASAAS_TEST_TIMEOUT_MS = 200
+
+const ASAAS_TEST_CREDENTIALS = {
+  apiKey: 'asaas-test-api-key-for-the-local-stub',
+  webhookToken: 'asaas-test-webhook-token-with-at-least-32-characters',
+} as const
+
 const TEST_ENVIRONMENT = {
   SCOOPS_SERVER_APP_MODE: 'test',
   SCOOPS_EMAIL_PROVIDER: 'smtp',
   // The Server CI value, so stored hashes can be asserted against known vectors.
   SCOOPS_BILLING_TRIAL_EMAIL_HASH_SECRET:
     'scoops-ci-billing-trial-email-hash-secret-at-least-32-characters',
+  ASAAS_API_KEY: ASAAS_TEST_CREDENTIALS.apiKey,
+  ASAAS_WEBHOOK_TOKEN: ASAAS_TEST_CREDENTIALS.webhookToken,
 } as const
 
 export class BillingModuleFixture {
@@ -64,47 +78,67 @@ export class BillingModuleFixture {
     foreignOperatorToken: 'billing-foreign-operator-token',
   } as const
 
+  static readonly asaas = ASAAS_TEST_CREDENTIALS
+
   private constructor(
     private readonly restFixture: RestFixture,
     private readonly originalEnvironment: ReadonlyMap<string, string | undefined>,
+    private readonly asaasStubServer: AsaasStubServer,
     private readonly inngestFixture?: InngestFixture,
   ) {}
 
   static async register<T extends InngestJob = InngestJob>(
     target: BetterAuthFixture | { readonly inngestJob: InngestJobType<T> },
   ): Promise<BillingModuleFixture> {
-    const originalEnvironment = BillingModuleFixture.applyEnvironment()
+    const asaasStubServer = await AsaasStubServer.register()
+    const originalEnvironment = BillingModuleFixture.applyEnvironment(asaasStubServer.url)
 
     try {
       if ('inngestJob' in target) {
         return await BillingModuleFixture.registerInngestJob(
           target.inngestJob,
           originalEnvironment,
+          asaasStubServer,
         )
       }
 
       const restFixture = await RestFixture.register(
         { imports: BILLING_FIXTURE_IMPORTS },
         (builder: TestingModuleBuilder) =>
-          builder
-            .overrideProvider(IDENTITY_PROVIDERS.authIdentity)
-            .useValue(target)
-            .overrideProvider(IDENTITY_PROVIDERS.betterAuthSessionVerifier)
-            .useValue(target)
-            .overrideProvider(BetterAuthSessionIssuer)
-            .useValue(target),
+          BillingModuleFixture.overrideAsaasProvider(
+            builder
+              .overrideProvider(IDENTITY_PROVIDERS.authIdentity)
+              .useValue(target)
+              .overrideProvider(IDENTITY_PROVIDERS.betterAuthSessionVerifier)
+              .useValue(target)
+              .overrideProvider(BetterAuthSessionIssuer)
+              .useValue(target),
+          ),
       )
 
-      return new BillingModuleFixture(restFixture, originalEnvironment)
+      return new BillingModuleFixture(restFixture, originalEnvironment, asaasStubServer)
     } catch (error) {
       BillingModuleFixture.restoreEnvironment(originalEnvironment)
+      await asaasStubServer.close()
       throw error
     }
+  }
+
+  private static overrideAsaasProvider(
+    builder: TestingModuleBuilder,
+  ): TestingModuleBuilder {
+    // biome-ignore lint/correctness/useHookAtTopLevel: Nest provider override is not a React hook.
+    return builder.overrideProvider(BILLING_PROVIDERS.billing).useFactory({
+      factory: (envProvider: EnvProvider, telemetry: TelemetryProvider) =>
+        new AsaasBillingProvider(envProvider, telemetry, ASAAS_TEST_TIMEOUT_MS),
+      inject: [EnvProvider, TELEMETRY],
+    })
   }
 
   private static async registerInngestJob<T extends InngestJob>(
     inngestJob: InngestJobType<T>,
     originalEnvironment: ReadonlyMap<string, string | undefined>,
+    asaasStubServer: AsaasStubServer,
   ): Promise<BillingModuleFixture> {
     let restFixture: RestFixture | undefined
     const inngestFixture = new InngestFixture({
@@ -112,7 +146,10 @@ export class BillingModuleFixture {
       createJob: async (client) => {
         restFixture = await RestFixture.register(
           { imports: BILLING_FIXTURE_IMPORTS },
-          (builder) => builder.overrideProvider(InngestClient).useValue(client),
+          (builder) =>
+            BillingModuleFixture.overrideAsaasProvider(
+              builder.overrideProvider(InngestClient).useValue(client),
+            ),
         )
         return restFixture.get(inngestJob)
       },
@@ -130,13 +167,23 @@ export class BillingModuleFixture {
       throw new Error('O fixture de Billing não foi registrado no Inngest.')
     }
 
-    return new BillingModuleFixture(restFixture, originalEnvironment, inngestFixture)
+    return new BillingModuleFixture(
+      restFixture,
+      originalEnvironment,
+      asaasStubServer,
+      inngestFixture,
+    )
   }
 
-  private static applyEnvironment(): ReadonlyMap<string, string | undefined> {
+  private static applyEnvironment(
+    asaasApiUrl: string,
+  ): ReadonlyMap<string, string | undefined> {
     const originalEnvironment = new Map<string, string | undefined>()
 
-    for (const [key, value] of Object.entries(TEST_ENVIRONMENT)) {
+    for (const [key, value] of Object.entries({
+      ...TEST_ENVIRONMENT,
+      ASAAS_API_URL: asaasApiUrl,
+    })) {
       originalEnvironment.set(key, process.env[key])
       process.env[key] = value
     }
@@ -155,6 +202,14 @@ export class BillingModuleFixture {
 
   get app(): INestApplication {
     return this.restFixture.app
+  }
+
+  get asaasStub(): AsaasStubServer {
+    return this.asaasStubServer
+  }
+
+  get telemetry(): TelemetryProvider {
+    return this.restFixture.get<TelemetryProvider>(TELEMETRY)
   }
 
   get subscriptions(): SubscriptionsRepository {
@@ -183,6 +238,10 @@ export class BillingModuleFixture {
 
   runInngest(event: EventPayload) {
     return this.requireInngestFixture().run(event)
+  }
+
+  sendInngest(event: EventPayload) {
+    return this.requireInngestFixture().send(event)
   }
 
   seedSubscription(overrides: Partial<Subscription> = {}): Promise<Subscription> {
@@ -337,6 +396,12 @@ export class BillingModuleFixture {
       errors.push(error)
     } finally {
       BillingModuleFixture.restoreEnvironment(this.originalEnvironment)
+    }
+
+    try {
+      await this.asaasStubServer.close()
+    } catch (error) {
+      errors.push(error)
     }
 
     if (errors.length > 0)

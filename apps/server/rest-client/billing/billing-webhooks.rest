@@ -1,0 +1,39 @@
+@baseUrl = http://localhost:4444
+@webhookToken = replace-with-the-asaas-webhook-token
+
+### Receive an Asaas PAYMENT_CONFIRMED event (public, token header)
+POST {{baseUrl}}/billing/webhooks/asaas
+Content-Type: application/json
+asaas-access-token: {{webhookToken}}
+
+{
+  "id": "evt_00000000000000000000000000000001",
+  "event": "PAYMENT_CONFIRMED",
+  "dateCreated": "2026-06-05 10:00:00",
+  "payment": {
+    "object": "payment",
+    "id": "pay_000000000000001",
+    "customer": "cus_000000000000001",
+    "subscription": "sub_000000000000001",
+    "externalReference": "00000000-0000-4000-8000-000000000001",
+    "status": "CONFIRMED"
+  }
+}
+
+### Receive an Asaas CHECKOUT_PAID event whose checkout subscription is an object (public, token header)
+POST {{baseUrl}}/billing/webhooks/asaas
+Content-Type: application/json
+asaas-access-token: {{webhookToken}}
+
+{
+  "id": "evt_00000000000000000000000000000002",
+  "event": "CHECKOUT_PAID",
+  "dateCreated": "2026-06-05 10:12:41",
+  "checkout": {
+    "id": "chk_000000000000001",
+    "status": "PAID",
+    "customer": "cus_000000000000001",
+    "subscription": { "cycle": "MONTHLY", "endDate": null, "nextDueDate": "2026-07-05" },
+    "externalReference": "00000000-0000-4000-8000-000000000001"
+  }
+}

@@ -1,4 +1,6 @@
+import type { BillingProviderEvent } from '#billing/domain/structures/billing-provider-event.ts'
+
 export interface BillingProviderEventsRepository {
-  hasProcessed(eventId: string): Promise<boolean>
-  markProcessed(eventId: string, occurredAt: Date): Promise<void>
+  add(event: BillingProviderEvent & { establishmentId?: string }): Promise<boolean>
+  removeAll(): Promise<void>
 }

@@ -1,49 +1,154 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { BillingProfileFaker } from '@scoops/core/billing/domain/entities/fakers'
+import {
+  PaymentMethodStatus,
+  PaymentMethodType,
+} from '@scoops/core/billing/domain/structures'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ROUTES } from '@/constants/routes'
+import type { BillingDetailsDialogProps } from '@/ui/billing/widgets/components/billing-details-dialog'
+import type { CheckoutSummaryDialogProps } from '@/ui/billing/widgets/components/checkout-summary-dialog'
 import type { AnchorProps } from '@/ui/shared/widgets/components/anchor'
 
 import { SubscriptionPage } from '..'
+import type { ActiveViewProps } from '../active-view'
+import type { CheckoutReturnMessageProps } from '../checkout-return-message'
+import type { OpenCheckoutNoticeProps } from '../open-checkout-notice'
+import type { PendingPaymentViewProps } from '../pending-payment-view'
+import type { TrialProgressProps } from '../trial-progress'
+import type { TrialViewProps } from '../trial-view'
 import { useSubscriptionPage } from '../use-subscription-page'
 
 vi.mock('../use-subscription-page', () => ({ useSubscriptionPage: vi.fn() }))
 vi.mock('@/ui/shared/widgets/components/anchor', () => ({
-  Anchor: ({ children, params: _params, route, ...props }: AnchorProps) => (
+  Anchor: ({
+    children,
+    params: _params,
+    route,
+    search: _search,
+    ...props
+  }: AnchorProps) => (
     <a href={ROUTES[route]} {...props}>
       {children}
     </a>
+  ),
+}))
+vi.mock('@/ui/billing/widgets/components/billing-details-dialog', () => ({
+  BillingDetailsDialog: ({
+    billingProfile,
+    open,
+    onClose,
+    onSaved,
+  }: BillingDetailsDialogProps) =>
+    open ? (
+      <div aria-label='Dados de faturamento' role='dialog'>
+        <p>
+          {billingProfile ? `Editando ${billingProfile.holderName}` : 'Primeira entrada'}
+        </p>
+        <button onClick={onClose} type='button'>
+          Fechar detalhes
+        </button>
+        <button onClick={() => onSaved(BillingProfileFaker.fake())} type='button'>
+          Salvar detalhes
+        </button>
+      </div>
+    ) : null,
+}))
+vi.mock('@/ui/billing/widgets/components/checkout-summary-dialog', () => ({
+  CheckoutSummaryDialog: ({
+    initialPaymentMethod,
+    open,
+    trialEndsAt,
+    onClose,
+    onEditBillingData,
+  }: CheckoutSummaryDialogProps) =>
+    open ? (
+      <div aria-label='Confirme sua assinatura' role='dialog'>
+        <p>Método {initialPaymentMethod}</p>
+        <p>{trialEndsAt ? 'Com teste' : 'Sem teste'}</p>
+        <button onClick={onClose} type='button'>
+          Fechar resumo
+        </button>
+        <button
+          onClick={() => onEditBillingData(PaymentMethodType.AutomaticPix)}
+          type='button'
+        >
+          Editar dados
+        </button>
+      </div>
+    ) : null,
+}))
+vi.mock('../checkout-return-message', () => ({
+  CheckoutReturnMessage: ({
+    checkoutReturn,
+    onDismiss,
+    onSubscribe,
+    timeZone,
+  }: CheckoutReturnMessageProps) => (
+    <section aria-label='Mensagem de retorno'>
+      <p>{`Retorno ${checkoutReturn} em ${timeZone}`}</p>
+      <button onClick={onSubscribe} type='button'>
+        Assinar pelo retorno
+      </button>
+      <button onClick={onDismiss} type='button'>
+        Dispensar retorno
+      </button>
+    </section>
   ),
 }))
 
 const useSubscriptionPageMock = vi.mocked(useSubscriptionPage)
 const handleRetryMock = vi.fn()
 const handleSubscribeMock = vi.fn()
+const handleRefreshStatusMock = vi.fn()
+const handleEditBillingDataMock = vi.fn()
+const handleDismissCheckoutReturnMock = vi.fn()
+const openCheckoutContinueMock = vi.fn()
+const openCheckoutSwitchMock = vi.fn()
+const detailsCloseMock = vi.fn()
+const detailsSavedMock = vi.fn()
+const summaryCloseMock = vi.fn()
+const summaryEditMock = vi.fn()
+
+type SubscriptionPageResult = ReturnType<typeof useSubscriptionPage>
 
 describe('SubscriptionPage', () => {
   function fakeSubscriptionPage(
-    overrides: Partial<ReturnType<typeof useSubscriptionPage>> = {},
-  ): ReturnType<typeof useSubscriptionPage> {
+    overrides: Partial<SubscriptionPageResult> = {},
+  ): SubscriptionPageResult {
     return {
       view: 'trial',
       statusPill: { icon: 'hourglass', label: 'Em teste até 15 de junho', tone: 'info' },
-      planName: 'Scoops Completo',
-      monthlyPrice: 'R$ 99,90',
-      trialEndDate: '15 de junho de 2026',
-      trialProgress: fakeTrialProgress(),
-      blockedTitle: '',
-      checkoutNotice: '',
+      checkoutReturnMessage: undefined,
+      trialView: fakeTrialView(),
+      blockedView: undefined,
+      pendingPaymentView: undefined,
+      activeView: undefined,
+      detailsDialog: {
+        open: false,
+        billingProfile: null,
+        onSaved: detailsSavedMock,
+        onClose: detailsCloseMock,
+      },
+      summaryDialog: undefined,
       handleRetry: handleRetryMock,
-      handleSubscribe: handleSubscribeMock,
       ...overrides,
     }
   }
 
-  function fakeTrialProgress(
-    overrides: Partial<
-      NonNullable<ReturnType<typeof useSubscriptionPage>['trialProgress']>
-    > = {},
-  ) {
+  function fakeTrialView(overrides: Partial<TrialViewProps> = {}): TrialViewProps {
+    return {
+      endDate: '15 de junho de 2026',
+      monthlyPrice: 'R$ 99,90',
+      planName: 'Scoops Completo',
+      progress: fakeTrialProgress(),
+      onSubscribe: handleSubscribeMock,
+      ...overrides,
+    }
+  }
+
+  function fakeTrialProgress(overrides: Partial<TrialProgressProps> = {}) {
     return {
       startDay: '1 jun',
       endDay: '15 jun',
@@ -55,13 +160,98 @@ describe('SubscriptionPage', () => {
     }
   }
 
-  function fakeBlockedPage(title: string) {
+  function fakeBillingProfileProps() {
+    return {
+      billingProfile: BillingProfileFaker.fake({
+        holderName: 'Gelato do Bairro LTDA',
+        billingEmail: 'financeiro@gelatodobairro.com.br',
+      }),
+      isLoadingBillingProfile: false,
+      monthlyPrice: 'R$ 99,90',
+      planName: 'Scoops Completo',
+      onEditBillingData: handleEditBillingDataMock,
+    }
+  }
+
+  function fakeBlockedPage(title: string, openCheckout?: OpenCheckoutNoticeProps) {
     return fakeSubscriptionPage({
       view: 'blocked',
       statusPill: { icon: 'lock', label: 'Bloqueada', tone: 'danger' },
-      trialProgress: undefined,
-      trialEndDate: '',
-      blockedTitle: title,
+      trialView: undefined,
+      blockedView: {
+        monthlyPrice: 'R$ 99,90',
+        openCheckout,
+        planName: 'Scoops Completo',
+        title,
+        onSubscribe: handleSubscribeMock,
+      },
+    })
+  }
+
+  function fakeCheckoutReturnMessage(
+    checkoutReturn: CheckoutReturnMessageProps['checkoutReturn'],
+  ): CheckoutReturnMessageProps {
+    return {
+      checkoutReturn,
+      timeZone: 'America/Sao_Paulo',
+      onSubscribe: handleSubscribeMock,
+      onDismiss: handleDismissCheckoutReturnMock,
+    }
+  }
+
+  function fakeOpenCheckoutNotice(): OpenCheckoutNoticeProps {
+    return {
+      description:
+        'Você começou a assinar com cartão de crédito. O link do Asaas vale até 15:05; depois disso, nada é cobrado. Se pagar com Pix Automático, esse link deixa de valer.',
+      switchIcon: 'qr-code',
+      switchLabel: 'Pagar com Pix Automático',
+      onContinue: openCheckoutContinueMock,
+      onSwitch: openCheckoutSwitchMock,
+    }
+  }
+
+  function fakePendingPage(
+    overrides: Partial<PendingPaymentViewProps> = {},
+    pageOverrides: Partial<SubscriptionPageResult> = {},
+  ) {
+    return fakeSubscriptionPage({
+      view: 'pending-payment',
+      statusPill: { icon: 'hourglass', label: 'Aguardando confirmação', tone: 'info' },
+      trialView: undefined,
+      pendingPaymentView: {
+        accessTitle: 'Acesso completo mantido',
+        accessDescription:
+          'Enquanto o Asaas analisa, a loja segue liberada até o fim do teste, em 15 de junho de 2026.',
+        bannerDescription:
+          'O pagamento de R$ 99,90 no cartão de crédito foi feito e passa por uma análise de segurança. A assinatura fica ativa assim que o Asaas confirmar. Não pague de novo.',
+        lastCheckedLabel: 'Consultado às 14:32',
+        paymentMethodType: PaymentMethodType.Card,
+        trialProgress: fakeTrialProgress(),
+        ...fakeBillingProfileProps(),
+        onRefresh: handleRefreshStatusMock,
+        ...overrides,
+      },
+      ...pageOverrides,
+    })
+  }
+
+  function fakeActivePage(
+    paymentMethod: ActiveViewProps['paymentMethod'],
+    nextChargeDetail: string,
+  ) {
+    return fakeSubscriptionPage({
+      view: 'active',
+      statusPill: { icon: 'circle-check', label: 'Assinatura ativa', tone: 'success' },
+      trialView: undefined,
+      activeView: {
+        nextChargeDate: '5 de julho de 2026',
+        nextChargeDetail,
+        paidOn: '5 jun',
+        paymentMethod,
+        percentage: 12,
+        renewsOn: '5 jul',
+        ...fakeBillingProfileProps(),
+      },
     })
   }
 
@@ -79,7 +269,7 @@ describe('SubscriptionPage', () => {
       fakeSubscriptionPage({
         view: 'loading',
         statusPill: undefined,
-        trialProgress: undefined,
+        trialView: undefined,
       }),
     )
 
@@ -94,7 +284,7 @@ describe('SubscriptionPage', () => {
       fakeSubscriptionPage({
         view: 'error',
         statusPill: undefined,
-        trialProgress: undefined,
+        trialView: undefined,
       }),
     )
 
@@ -112,7 +302,7 @@ describe('SubscriptionPage', () => {
       fakeSubscriptionPage({
         view: 'preparing',
         statusPill: { icon: 'loader', label: 'Preparando teste', tone: 'info' },
-        trialProgress: undefined,
+        trialView: undefined,
       }),
     )
 
@@ -143,12 +333,17 @@ describe('SubscriptionPage', () => {
     ).toHaveProperty('value', 29)
     expect(screen.queryByText('Forma de pagamento')).toBeNull()
     expect(screen.queryByText('Histórico de cobranças')).toBeNull()
+    expect(
+      screen.queryByRole('region', { name: 'Você tem um pagamento em aberto' }),
+    ).toBeNull()
   })
 
   it('warns about the coming block when the trial is ending', () => {
     useSubscriptionPageMock.mockReturnValue(
       fakeSubscriptionPage({
-        trialProgress: fakeTrialProgress({ isEnding: true, remainingDays: '3 dias' }),
+        trialView: fakeTrialView({
+          progress: fakeTrialProgress({ isEnding: true, remainingDays: '3 dias' }),
+        }),
       }),
     )
 
@@ -158,20 +353,13 @@ describe('SubscriptionPage', () => {
     expect(screen.getByRole('button', { name: 'Assinar agora' })).toBeDefined()
   })
 
-  it('delegates subscribing and announces the checkout notice', () => {
-    const { rerender } = render(<SubscriptionPage />)
+  it('delegates subscribing to the page without announcing a placeholder notice', () => {
+    render(<SubscriptionPage />)
     fireEvent.click(screen.getByRole('button', { name: 'Assinar agora' }))
-    useSubscriptionPageMock.mockReturnValue(
-      fakeSubscriptionPage({
-        checkoutNotice: 'O checkout abre em breve. Nada é cobrado agora.',
-      }),
-    )
-    rerender(<SubscriptionPage />)
 
     expect(handleSubscribeMock).toHaveBeenCalledOnce()
-    expect(screen.getByRole('status').textContent).toBe(
-      'O checkout abre em breve. Nada é cobrado agora.',
-    )
+    expect(screen.queryByText(/O checkout abre em breve/)).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('explains why a shop is blocked and what stays available', () => {
@@ -192,5 +380,330 @@ describe('SubscriptionPage', () => {
     expect(screen.getByText('Continuam disponíveis: Minha conta.')).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Assinar agora' }))
     expect(handleSubscribeMock).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    [
+      'trial',
+      () =>
+        fakeSubscriptionPage({
+          trialView: fakeTrialView({ openCheckout: fakeOpenCheckoutNotice() }),
+        }),
+    ],
+    [
+      'blocked',
+      () =>
+        fakeBlockedPage(
+          'O teste terminou sem pagamento confirmado',
+          fakeOpenCheckoutNotice(),
+        ),
+    ],
+  ])(
+    'shows the open-attempt notice and hides Assinar agora on the %s view',
+    (_view, fakePage) => {
+      useSubscriptionPageMock.mockReturnValue(fakePage())
+
+      render(<SubscriptionPage />)
+      const notice = screen.getByRole('region', {
+        name: 'Você tem um pagamento em aberto',
+      })
+
+      expect(notice.textContent).toContain(
+        'Você começou a assinar com cartão de crédito. O link do Asaas vale até 15:05; depois disso, nada é cobrado. Se pagar com Pix Automático, esse link deixa de valer.',
+      )
+      expect(screen.queryByRole('button', { name: 'Assinar agora' })).toBeNull()
+      fireEvent.click(within(notice).getByRole('button', { name: 'Continuar pagamento' }))
+      fireEvent.click(
+        within(notice).getByRole('button', { name: 'Pagar com Pix Automático' }),
+      )
+      expect(openCheckoutContinueMock).toHaveBeenCalledOnce()
+      expect(openCheckoutSwitchMock).toHaveBeenCalledOnce()
+      expect(handleSubscribeMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it('shows the pending screen with the kept access for a trial shop', () => {
+    useSubscriptionPageMock.mockReturnValue(fakePendingPage())
+
+    render(<SubscriptionPage />)
+
+    expect(screen.getByText('Aguardando confirmação')).toBeDefined()
+    const banner = screen.getByRole('status')
+    expect(banner.textContent).toContain('O Asaas está analisando seu pagamento')
+    expect(banner.textContent).toContain('O pagamento de R$ 99,90 no cartão de crédito')
+    expect(banner.textContent).toContain('Não pague de novo.')
+    expect(banner.textContent).toContain('Consultado às 14:32')
+    expect(screen.getByText('Acesso completo mantido')).toBeDefined()
+    expect(
+      screen.getByRole('progressbar', { name: 'Progresso do teste' }),
+    ).toHaveProperty('value', 29)
+    const paymentCard = screen.getByRole('region', { name: 'Forma de pagamento' })
+    expect(paymentCard.textContent).toContain('Cartão de crédito')
+    expect(paymentCard.textContent).toContain('Em análise')
+    const billingCard = screen.getByRole('region', { name: 'Dados de faturamento' })
+    expect(billingCard.textContent).toContain('Gelato do Bairro LTDA')
+    expect(screen.queryByRole('button', { name: 'Assinar agora' })).toBeNull()
+    expect(
+      screen.queryByRole('region', { name: 'Você tem um pagamento em aberto' }),
+    ).toBeNull()
+  })
+
+  it('shows the pending screen for a shop that came from blocked without trial progress', () => {
+    useSubscriptionPageMock.mockReturnValue(
+      fakePendingPage({
+        accessTitle: 'Acesso liberado após a confirmação',
+        accessDescription:
+          'A loja continua bloqueada até o Asaas confirmar. Com a confirmação, todos os módulos voltam a abrir.',
+        bannerDescription:
+          'O pagamento de R$ 99,90 no Pix Automático foi feito e passa por uma análise de segurança. A assinatura fica ativa assim que o Asaas confirmar. Não pague de novo.',
+        lastCheckedLabel: 'Consultado às 14:32',
+        paymentMethodType: PaymentMethodType.AutomaticPix,
+        trialProgress: undefined,
+      }),
+    )
+
+    render(<SubscriptionPage />)
+
+    expect(screen.getByText('Acesso liberado após a confirmação')).toBeDefined()
+    expect(
+      screen.getByText(/A loja continua bloqueada até o Asaas confirmar/),
+    ).toBeDefined()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(
+      screen.getByRole('region', { name: 'Forma de pagamento' }).textContent,
+    ).toContain('Pix Automático')
+  })
+
+  it('refreshes the status and edits the billing data from the pending screen', () => {
+    useSubscriptionPageMock.mockReturnValue(fakePendingPage())
+
+    render(<SubscriptionPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'Atualizar status' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }))
+
+    expect(handleRefreshStatusMock).toHaveBeenCalledOnce()
+    expect(handleEditBillingDataMock).toHaveBeenCalledOnce()
+  })
+
+  it('shows the active card subscription with its period, next charge and card', () => {
+    useSubscriptionPageMock.mockReturnValue(
+      fakeActivePage(
+        {
+          type: PaymentMethodType.Card,
+          status: PaymentMethodStatus.Active,
+          lastFourDigits: '4242',
+          expirationMonth: 8,
+          expirationYear: 2029,
+        },
+        'R$ 99,90 no cartão •••• 4242',
+      ),
+    )
+
+    render(<SubscriptionPage />)
+
+    expect(screen.getByText('Assinatura ativa')).toBeDefined()
+    expect(screen.getByText('Pago em 5 jun')).toBeDefined()
+    expect(screen.getByText('Renova em 5 jul')).toBeDefined()
+    expect(
+      screen.getByRole('progressbar', { name: 'Progresso do período' }),
+    ).toHaveProperty('value', 12)
+    expect(screen.getByText('PRÓXIMA COBRANÇA')).toBeDefined()
+    expect(screen.getByText('5 de julho de 2026')).toBeDefined()
+    expect(screen.getByText('R$ 99,90 no cartão •••• 4242')).toBeDefined()
+    expect(screen.getByText('Renovação automática')).toBeDefined()
+    const paymentCard = screen.getByRole('region', { name: 'Forma de pagamento' })
+    expect(paymentCard.textContent).toContain('Cartão de crédito •••• 4242')
+    expect(paymentCard.textContent).toContain('Válido até 08/29')
+    expect(screen.queryByText('Mensal · impostos inclusos')).toBeNull()
+  })
+
+  it.each([
+    [
+      'an authorized Pix',
+      PaymentMethodStatus.Active,
+      'Débito mensal autorizado no app do banco.',
+      null,
+    ],
+    [
+      'a Pix with a pending authorization',
+      PaymentMethodStatus.Pending,
+      'Pix Automático – Autorização pendente',
+      'Autorize o Pix Automático no app do banco ao pagar a próxima mensalidade. Sem isso, ela chega como Pix comum.',
+    ],
+    [
+      'a Pix with a cancelled authorization',
+      PaymentMethodStatus.Cancelled,
+      'Pix Automático – Autorização cancelada',
+      'Autorize o Pix Automático no app do banco ao pagar a próxima mensalidade. Sem isso, ela chega como Pix comum.',
+    ],
+  ])('shows the active subscription paid by %s', (_case, status, text, hint) => {
+    useSubscriptionPageMock.mockReturnValue(
+      fakeActivePage(
+        { type: PaymentMethodType.AutomaticPix, status },
+        'R$ 99,90 no Pix Automático',
+      ),
+    )
+
+    render(<SubscriptionPage />)
+
+    expect(screen.getByText('R$ 99,90 no Pix Automático')).toBeDefined()
+    const paymentCard = screen.getByRole('region', { name: 'Forma de pagamento' })
+    expect(paymentCard.textContent).toContain(text)
+    if (hint) expect(paymentCard.textContent).toContain(hint)
+  })
+
+  it('does not offer the actions and tables that other deliveries own on the active screen', () => {
+    useSubscriptionPageMock.mockReturnValue(
+      fakeActivePage(
+        { type: PaymentMethodType.Card, status: PaymentMethodStatus.Active },
+        'R$ 99,90 no cartão',
+      ),
+    )
+
+    render(<SubscriptionPage />)
+
+    for (const label of ['Alterar', 'Cancelar assinatura', 'Mudar para Fiscal']) {
+      expect(screen.queryByRole('button', { name: label })).toBeNull()
+    }
+    expect(screen.queryByText('Histórico de cobranças')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Assinar agora' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }))
+    expect(handleEditBillingDataMock).toHaveBeenCalledOnce()
+  })
+
+  it('holds the billing data card back while it loads and when it is missing', () => {
+    useSubscriptionPageMock.mockReturnValue(
+      fakePendingPage({ billingProfile: undefined, isLoadingBillingProfile: true }),
+    )
+
+    const { rerender } = render(<SubscriptionPage />)
+    expect(screen.queryByRole('region', { name: 'Dados de faturamento' })).toBeNull()
+    expect(screen.getByText('Carregando dados de faturamento...')).toBeDefined()
+
+    useSubscriptionPageMock.mockReturnValue(
+      fakePendingPage({ billingProfile: null, isLoadingBillingProfile: false }),
+    )
+    rerender(<SubscriptionPage />)
+
+    expect(screen.queryByRole('region', { name: 'Dados de faturamento' })).toBeNull()
+    expect(screen.queryByText('Carregando dados de faturamento...')).toBeNull()
+  })
+
+  it('shows a checkout return message with its context and delegates its actions', () => {
+    useSubscriptionPageMock.mockReturnValue(
+      fakeSubscriptionPage({
+        checkoutReturnMessage: fakeCheckoutReturnMessage('cancelled'),
+      }),
+    )
+
+    render(<SubscriptionPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'Assinar pelo retorno' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dispensar retorno' }))
+
+    expect(screen.getByText('Retorno cancelled em America/Sao_Paulo')).toBeDefined()
+    expect(handleSubscribeMock).toHaveBeenCalledOnce()
+    expect(handleDismissCheckoutReturnMock).toHaveBeenCalledOnce()
+  })
+
+  it('shows no return message when the page has none', () => {
+    render(<SubscriptionPage />)
+
+    expect(screen.queryByLabelText('Mensagem de retorno')).toBeNull()
+  })
+
+  it('shows a return message above the pending screen', () => {
+    useSubscriptionPageMock.mockReturnValue(
+      fakePendingPage(
+        {},
+        { checkoutReturnMessage: fakeCheckoutReturnMessage('success') },
+      ),
+    )
+
+    render(<SubscriptionPage />)
+
+    expect(screen.getByText('Retorno success em America/Sao_Paulo')).toBeDefined()
+    expect(screen.getByText('Aguardando confirmação')).toBeDefined()
+  })
+
+  it('opens the Billing Details dialog for the first entry', () => {
+    useSubscriptionPageMock.mockReturnValue(
+      fakeSubscriptionPage({
+        detailsDialog: {
+          open: true,
+          billingProfile: null,
+          onSaved: detailsSavedMock,
+          onClose: detailsCloseMock,
+        },
+      }),
+    )
+
+    render(<SubscriptionPage />)
+    const dialog = screen.getByRole('dialog', { name: 'Dados de faturamento' })
+    expect(within(dialog).getByText('Primeira entrada')).toBeDefined()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar detalhes' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Fechar detalhes' }))
+
+    expect(detailsSavedMock).toHaveBeenCalledOnce()
+    expect(detailsCloseMock).toHaveBeenCalledOnce()
+  })
+
+  it('opens the Billing Details dialog prefilled to edit saved data', () => {
+    useSubscriptionPageMock.mockReturnValue(
+      fakeActivePage(
+        { type: PaymentMethodType.Card, status: PaymentMethodStatus.Active },
+        'R$ 99,90 no cartão',
+      ),
+    )
+    const { rerender } = render(<SubscriptionPage />)
+    useSubscriptionPageMock.mockReturnValue({
+      ...fakeActivePage(
+        { type: PaymentMethodType.Card, status: PaymentMethodStatus.Active },
+        'R$ 99,90 no cartão',
+      ),
+      detailsDialog: {
+        open: true,
+        billingProfile: BillingProfileFaker.fake({
+          holderName: 'Sorveteria Central Ltda',
+        }),
+        onSaved: detailsSavedMock,
+        onClose: detailsCloseMock,
+      },
+    })
+    rerender(<SubscriptionPage />)
+
+    expect(screen.getByText('Editando Sorveteria Central Ltda')).toBeDefined()
+  })
+
+  it('opens the checkout summary with the chosen method and returns to editing', () => {
+    useSubscriptionPageMock.mockReturnValue(
+      fakeSubscriptionPage({
+        summaryDialog: {
+          open: true,
+          billingProfile: BillingProfileFaker.fake(),
+          monthlyPrice: 99.9,
+          initialPaymentMethod: PaymentMethodType.AutomaticPix,
+          trialEndsAt: new Date('2026-06-15T10:00:00.000Z'),
+          timeZone: 'America/Sao_Paulo',
+          onEditBillingData: summaryEditMock,
+          onClose: summaryCloseMock,
+        },
+      }),
+    )
+
+    render(<SubscriptionPage />)
+    const dialog = screen.getByRole('dialog', { name: 'Confirme sua assinatura' })
+    expect(within(dialog).getByText('Método automatic-pix')).toBeDefined()
+    expect(within(dialog).getByText('Com teste')).toBeDefined()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Editar dados' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Fechar resumo' }))
+
+    expect(summaryEditMock).toHaveBeenCalledWith(PaymentMethodType.AutomaticPix)
+    expect(summaryCloseMock).toHaveBeenCalledOnce()
+  })
+
+  it('keeps both dialogs closed by default', () => {
+    render(<SubscriptionPage />)
+
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

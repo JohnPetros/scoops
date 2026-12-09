@@ -701,7 +701,7 @@ Default local endpoints are:
 | Service | URL |
 | --- | --- |
 | Web application | `http://localhost:4000` |
-| Server application | `http://localhost:3336` |
+| Server application | `http://localhost:4444` |
 | PostgreSQL | `postgresql://postgres:postgres@localhost:54322/postgres` |
 | Mailpit UI | `http://localhost:54324` |
 | Mailpit SMTP | `localhost:54325` |

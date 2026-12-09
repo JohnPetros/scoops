@@ -5,7 +5,7 @@ test.describe('Playwright CLI health check', () => {
     page,
   }) => {
     const apiOrigin = new URL(
-      process.env.VITE_SCOOPS_SERVER_APP_URL ?? 'http://localhost:3336',
+      process.env.VITE_SCOOPS_SERVER_APP_URL ?? 'http://localhost:4444',
     ).origin
     const consoleErrors: string[] = []
     const failedRequests: string[] = []

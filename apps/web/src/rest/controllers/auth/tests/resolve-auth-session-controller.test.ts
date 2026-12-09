@@ -171,7 +171,7 @@ describe('Resolve Auth Session Controller', () => {
   })
 
   it('validates session cookie lifetimes on a loopback API origin', async () => {
-    browserEnv.scoopsServerAppUrl = 'http://localhost:3336'
+    browserEnv.scoopsServerAppUrl = 'http://localhost:4444'
     const expired = 'scoops.session_token=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0'
     const pastExpiry = `scoops.session_token=; Path=/; HttpOnly; SameSite=Lax; Expires=${new Date(0).toUTCString()}`
     stubServer(

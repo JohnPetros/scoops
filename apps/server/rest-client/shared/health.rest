@@ -1,4 +1,4 @@
-@baseUrl = http://localhost:3336
+@baseUrl = http://localhost:4444
 ### Check application health
 GET {{baseUrl}}/health
 
