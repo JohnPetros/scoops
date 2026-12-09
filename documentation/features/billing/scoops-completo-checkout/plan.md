@@ -3,8 +3,8 @@ title: Scoops Completo subscription checkout — plan
 spec: ./spec.md
 spec_revision: 3
 evaluation: ./evaluation.md
-status: in_progress
-updated_at: 2026-12-08
+status: completed
+updated_at: 2026-12-09
 ---
 
 # Plan — Scoops Completo subscription checkout

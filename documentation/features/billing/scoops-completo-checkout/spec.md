@@ -1,6 +1,6 @@
 ---
 title: Scoops Completo subscription checkout
-status: in_progress
+status: completed
 revision: 3
 source:
   type: issue
@@ -11,8 +11,13 @@ scope:
   - apps/server (Billing REST, database, messaging and provision; HTTP trust proxy; deploy configuration)
   - apps/web (Subscription page, billing dialogs, trial banner, REST client and legal pages)
   - Doop canvas `Scoops`, page `💳 Billing`
-last_updated_at: 2026-12-08
+last_updated_at: 2026-12-09
+evaluation: ./evaluation.md
 ---
+
+# Completed outcome
+
+Revision 3 delivered the Scoops Completo subscription checkout with Asaas across Core, Validation, Server and Web: billing details and acceptance of the Terms and Privacy Policy, one open checkout attempt per shop, card on the Asaas hosted Checkout and Automatic Pix, activation only from the provider read-back, bounded expiry of unpaid attempts, the CEP address lookup and, from the review of PR 89, the validated trusted-proxies list, the Pix authorization read at activation, the recovery paths for Asaas failures and the Back-button reset. Evidence, findings and the PR CI results are in [`evaluation.md`](./evaluation.md). MV-05 (the staging proof of the trusted-proxy case) runs after merge.
 
 # Scoops Completo subscription checkout
 

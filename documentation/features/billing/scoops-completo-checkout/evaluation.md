@@ -3,15 +3,15 @@ feature: "billing/scoops-completo-checkout"
 spec: ./spec.md
 spec_revision: 3
 plan: ./plan.md
-status: ready
-updated_at: 2026-12-08
+status: completed
+updated_at: 2026-12-09
 ---
 
 # Evaluation
 
 Evaluation of Spec revision `3` against the current implementation.
 
-Current result: ready at Spec revision 3. The review cycle of PR 89 corrected all 12 threads (FND-40 to FND-51, all fixed or accepted) and the evidence below for them is current (EV-31 to EV-39); `--require-plan` passes on 252 rows and the Implementation Reviewer found no blocking finding. Evidence for revision 2 stays valid except where a finding reopened it. Previous result, ready at Spec revision 2: all 15 Plan tasks implemented, both reviewers without blocking finding (EV-22, EV-27, EV-30); MV-01 (passed with limits), MV-02, MV-03, MV-04 and MV-06 passed. MV-05 runs on staging after merge and the PR CI gate is pending. Open findings are accepted non-blocking (FND-05, FND-11, FND-12, FND-20, FND-28, FND-30, FND-35, FND-36, FND-37, FND-38 and the residuals of FND-40 to FND-51); release conditions are in the handoff.
+Current result: completed at Spec revision 3; the implementation candidate `411ff0b4` passed all 40 PR checks (CI-01 to CI-04). The review cycle of PR 89 corrected all 12 threads (FND-40 to FND-51, all fixed or accepted) and the evidence below for them is current (EV-31 to EV-39); `--require-plan` passes on 252 rows and the Implementation Reviewer found no blocking finding. Evidence for revision 2 stays valid except where a finding reopened it. Previous result, ready at Spec revision 2: all 15 Plan tasks implemented, both reviewers without blocking finding (EV-22, EV-27, EV-30); MV-01 (passed with limits), MV-02, MV-03, MV-04 and MV-06 passed. MV-05 runs on staging after merge and the PR CI gate is pending. Open findings are accepted non-blocking (FND-05, FND-11, FND-12, FND-20, FND-28, FND-30, FND-35, FND-36, FND-37, FND-38 and the residuals of FND-40 to FND-51); release conditions are in the handoff.
 
 ## Acceptance matrix
 
@@ -228,21 +228,26 @@ Deferred by the Spec: PRQ-06 to PRQ-12, PRQ-15, PRQ-18 to PRQ-20 and #86. The Sp
 
 | ID | Workflow | Head SHA | Result | Run |
 | --- | --- | --- | --- | --- |
+| CI-01 | Core CI | `411ff0b47d7fe6fa15bad8d5370c198935026e65` | passed: Complexity, Core, Core architecture, Core code, Core tests and coverage, Core types, Mutation PR 1/4 to 4/4, Mutation target branch 1/4 to 4/4 and Mutation score: 15 of 15 passed | [run](https://github.com/JohnPetros/scoops/actions/runs/48175444705) |
+| CI-02 | Server CI | `411ff0b47d7fe6fa15bad8d5370c198935026e65` | passed: Complexity, Server, Server architecture, Server build, Server code, Server controller tests, Server coverage, Server job tests and Server types: 9 of 9 passed | [run](https://github.com/JohnPetros/scoops/actions/runs/48175444875) |
+| CI-03 | Validation CI | `411ff0b47d7fe6fa15bad8d5370c198935026e65` | passed: Complexity, Validation, Validation architecture, Validation code and Validation types: 5 of 5 passed | [run](https://github.com/JohnPetros/scoops/actions/runs/48175444877) |
+| CI-04 | Web CI | `411ff0b47d7fe6fa15bad8d5370c198935026e65` | passed: Complexity, Web, Web architecture, Web build, Web code, Web route tests 1/4 to 4/4, Web types and Web widget tests: 11 of 11 passed | [run](https://github.com/JohnPetros/scoops/actions/runs/48175444739) |
+
+The 40 checks above are all the checks GitHub reported on this head; the Core, Server and Web coverage floors and the Core mutation score gate ran in these workflows. The PR also carries the earlier workflow runs on `fc107580`. The closure commit that records this table is checked on its own head and reported in the conclusion summary, not appended here.
 
 ## Continuation handoff
 
-- **Branch/candidate:** `feat/scoops-completo-checkout`, head `fc107580` plus the uncommitted review-cycle working tree; nothing is committed or staged yet.
-- **Progress:** T1 to T15 completed; `--require-plan` passes (252 of 252 rows). All 12 review threads of PR 89 are corrected (FND-40 to FND-51) with current evidence EV-31 to EV-39. The Implementation Reviewer reported no blocking finding.
-- **Interrupted/uncommitted paths:** the whole review cycle is uncommitted. `apps/web/mv01-*.png` are four scratch captures of earlier manual runs and stay out of the PR.
-- **Unfinished criteria:** MV-05 runs on staging after merge; AC-45's workflow expression is first run by GitHub CI; a real bfcache restore (AC-49) is unobserved; MV-01 passed with limits.
-- **Blockers and stale evidence:** none. The PR CI gate table is filled by `conclude-spec` on the published head.
-- **Latest checkers:** `--require-plan` PASSED; types, architecture, complexity, test-integrity and biome pass (EV-38).
-- **Next useful action:** `conclude-spec`: commit by atomic Conventional Commits, update PR 89, wait for the PR CI on the new head, record it in the PR CI table, close the Spec, then reply to and resolve the 12 threads. Then MV-05 on staging after merge. Open release conditions: Asaas Automatic Pix approval, the production Asaas account's website registered in Minha Conta (FND-31), legal review of the `minuta` texts and their `updatedAt` date, `ASAAS_API_KEY` and `ASAAS_WEBHOOK_TOKEN` in the staging Coolify application, and, for a non-default proxy topology, `SCOOPS_SERVER_TRUSTED_PROXIES` in `RUNTIME_SETTINGS`.
+- **Branch/candidate:** `feat/scoops-completo-checkout`; implementation candidate `411ff0b4` passed PR CI (CI-01 to CI-04); the closure commit follows it.
+- **Progress:** Spec, Plan and Evaluation are `completed` at revision 3; `--require-plan` passes (252 of 252 rows). FND-40 to FND-51 are fixed; the review threads are answered after the closure head passes.
+- **Unfinished criteria:** MV-05 runs on staging after merge; a real bfcache restore (AC-49) and the `Processing payment` screen after a real success redirect (MV-01) are unobserved.
+- **Blockers and stale evidence:** none.
+- **Next useful action:** merge when the release conditions hold: Asaas Automatic Pix approval, the production Asaas website registered in Minha Conta (FND-31), legal review of the `minuta` texts and their `updatedAt` date, `ASAAS_API_KEY` and `ASAAS_WEBHOOK_TOKEN` in the staging Coolify application and, for a non-default proxy topology, `SCOOPS_SERVER_TRUSTED_PROXIES` in `RUNTIME_SETTINGS`; then MV-05.
 
 ## History
 
 | Date/Time | Event |
 | --- | --- |
+| 2026-12-09 | PR CI gate on `411ff0b4` passed (40 of 40 checks, CI-01 to CI-04). Spec, Plan and Evaluation set to `completed` in the closure commit. |
 | 2026-12-08 | Review cycle of PR 89 implemented: FND-40 to FND-51 fixed at Spec revision 3 (Core, Server, Web, Rules and `infrastructure.md`), evidence EV-31 to EV-39 recorded, Implementation Reviewer without blocking finding, Plan 252 of 252. Evaluation set to `ready`; `conclude-spec` publishes the corrected candidate to PR 89. |
 | 2026-12-08 | Review cycle of PR 89 started (resolve-pr-feedback): the automated reviewer left 12 threads on head `fc107580` (all checks green). FND-40 to FND-51 recorded. The user decided to keep the ViaCEP lookup a REST service (FND-41) and chose a trusted-proxy address list over a hop count (Q29B, FND-48). Spec amended to revision 3 and reviewed; Plan reconciled (250 rows). Evaluation `in_progress`. |
 | 2026-12-08 | Conclusion started at the user's request: local closure preflight passed (`--require-plan` 246 of 246, checks reused from EV-28 to EV-30), delivery disposition and documentation dispositions recorded, FND-39 (the `localhost` callback and the tunnel port, found in the user's local run) documented in `infrastructure.md` and `.env.example`. Unshared: `apps/web/mv01-*.png`, four scratch captures of earlier manual runs. |
