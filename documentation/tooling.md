@@ -690,6 +690,16 @@ docker compose ps
 docker compose logs -f
 ```
 
+The default command does not start MinIO or its initialization container. They belong to
+the `storage` Compose profile; start them only when needed:
+
+```bash
+docker compose --profile storage up -d
+```
+
+As of 2026-12-10, `quay.io` refuses anonymous pulls of both MinIO images, so the `storage`
+profile fails on a machine that does not already have them.
+
 Stop containers without deleting named data volumes:
 
 ```bash
