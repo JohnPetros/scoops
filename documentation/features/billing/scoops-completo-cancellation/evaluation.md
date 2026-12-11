@@ -85,6 +85,7 @@ Current result: ready. All 34 acceptance criteria have current evidence and no f
 | EV-27 | Integrated revision 3 | `check:complexity`; `check:test-integrity`; `git diff --check`; `check:spec-implementation`; independent Spec Review, design review of the five Pix frames and Implementation Review | All checks pass: 127 contracted paths and 18 tasks completed. No review found a code blocker | passed |
 | EV-28 | Revision 4 | `vitest run` on core Billing; `test:mutation --files` on the cancel use case; `vitest run --project controllers` on the cancel, resume and summary routes; core and server `check:types` and `check:architecture`; `check:complexity`; `check:test-integrity`; biome; `check:spec-implementation`; one independent reviewer in both the Spec Reviewer and Implementation Reviewer roles, after implementation | 292/292 core and 58/58 route tests passed; 68 mutants killed, 0 survived; checks pass. No blocker; its wording finding was applied. Supersedes the cancel figures of EV-25 | passed |
 | EV-29 | Closure preflight | `check:spec-implementation --require-plan`; biome on the 127 changed code files; web `check:architecture`; `git diff --check`; server and web `build`; Playwright `tests/identity/pages/forgot-password.page.test.ts` for the button font fix; a scan of the diff for secret values; REST client file for the subscription routes | All pass: 127 contracted paths and 18 tasks completed; 4 biome warnings, none new; both builds; 4/4 browser tests; no local secret value or key pattern in the diff; `subscriptions.rest` covers cancel and resume. `origin/main` has not moved from the baseline. Earlier type, test and mutation evidence is still current | passed |
+| EV-30 | Visual review before publication | Independent Visual Reviewer on all 12 Design Contract frames, then a recheck of its findings; after the FND-27 correction: biome, web `check:types`, `vitest run src/ui/billing`, Playwright `tests/billing/pages/subscription.page.test.ts`; Playwright CLI captures `apps/web/.playwright-cli/screenshots/review-fix/` (real cancel and resume; resume loading and 503 by interception; Pix desktop states by rewriting only the payment method of real responses) | No blocking defect; all 12 `updatedAt` values match. Four findings closed. 338/338 unit and 126 browser tests passed; no console error, no overflow at 320 px; the shop ended `active` | passed |
 
 ## Manual evidence
 
@@ -125,6 +126,7 @@ Current result: ready. All 34 acceptance criteria have current evidence and no f
 | FND-24 | defect, external timing | MV-02 run 2 | AC-26, FR-16 | resolved | The authorization read made right after Asaas confirmed the cancel did not return `CANCELLED`: the stored status stayed `pending`, so the screen showed it until a reload. It returned the old status or failed; nothing logs which. Run 1 had returned `CANCELLED` at once. The user chose to mark it `cancelled` without reading (Q23A, EV-28, MV-02 run 3) |
 | FND-25 | product question | Web Builder (revision 3) | FR-05, FR-16 | accepted | A refused (`failed`) authorization still says "no Pix Automático" and "Renovação automática" and asks to authorize at the next payment. This follows the Spec but may promise a debit that will not happen. FR-16 also does not name the payment-confirmed return message, which now shows the cancelled wording. Disposition: No change in this delivery. The wording for a refused authorization predates it and the Spec keeps it. To be raised as its own product decision |
 | FND-26 | proof gap | MV-02 | AC-26, FR-03, FR-06 | resolved | No Pix run had a pending Asaas charge on or after the last day of access, so removing and restoring charges has only stub proof. MV-01 must include such a charge, or the gap must be accepted. MV-01 had none either. Asaas documents that it creates each subscription charge 40 days before the due date, or 14 or 7 if the account is so set. The next one, due 2027-01-11, did not exist yet 31 days ahead. Check the Sandbox again later and repeat cancel and resume once it exists. Closed by the second MV-01 run. A Pix subscription with a pending charge was not exercised; the route and adapter are the same |
+| FND-27 | visual, minor | Visual Reviewer | AC-01, AC-04, AC-11, AC-17, AC-25 | resolved | `Cancelar assinatura` sat 6px below its frame position on Active desktop; corrected with a top margin that keeps the 24px target. The same review asked for resume loading and failure, Pix desktop and settled focus captures, all taken (EV-30). The stale comment about the removed global font rule was replaced |
 
 ## Delivery disposition
 
@@ -153,7 +155,7 @@ Journey G is covered in full; its step 2 retention statement is policy text.
 - **Interrupted/uncommitted paths:** none intended after publication. The same PR carries the MinIO profile (FND-02), the button font fix (FND-22) and the `AGENTS.md` frames rule. Excluded: `env.local`, which holds local secrets and is not ignored by Git, and `.nvmrc`, a local Node 26 choice while CI runs Node 22. A rewrite of `skills-lock.json` by a local skills restore was reverted
 - **Unfinished criteria:** none
 - **Blockers and stale evidence:** none. The Sandbox webhook still points at a stopped tunnel address
-- **Latest checkers:** EV-29 passed
+- **Latest checkers:** EV-30 passed
 - **Next useful action:** commit, open the PR and pass CI
 
 ## History
@@ -169,3 +171,4 @@ Journey G is covered in full; its step 2 retention statement is policy text.
 | 2026-12-11 | User chose Q23A; revision 4 implemented, reviewed and checked; MV-02 run 3 passed |
 | 2026-12-11 | User paid the card shop; MV-01, MV-03 and MV-04 passed; local server, web and tunnel stopped |
 | 2026-12-11 | Conclusion started: charge removal proven in the Sandbox, closure checks passed, Evaluation `ready` |
+| 2026-12-11 | Visual review of all 12 frames before publication; FND-27 corrected and rechecked |
