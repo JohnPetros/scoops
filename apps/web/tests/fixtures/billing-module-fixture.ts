@@ -21,11 +21,18 @@ export const ASAAS_PIX_CHECKOUT_URL = 'https://sandbox.asaas.test/i/pix-attempt'
 const SUBSCRIPTION_READ_URL = /\/subscriptions\/(access|current)(\?.*)?$/
 const BILLING_PROFILE_URL = /\/billing-profile(\?.*)?$/
 const START_CHECKOUT_URL = /\/subscriptions\/checkout(\?.*)?$/
+const CANCELLATION_URL = /\/subscriptions\/cancellation(\?.*)?$/
 const ASAAS_PAGE_URL = /^https:\/\/sandbox\.asaas\.test\//
 const DAY_IN_MS = 24 * 60 * 60 * 1000
 const TRIAL_DURATION_IN_MS = 14 * DAY_IN_MS
 const HTTP_NOT_FOUND = 404
 const HTTP_CREATED = 201
+
+// The Spec's example cycle: paid on 15 June, cancelled on 2 July, access through 15 July.
+export const PAID_PERIOD = {
+  currentPeriodStartedAt: '2026-06-15T00:00:00.000Z',
+  currentPeriodEndsAt: '2026-07-15T00:00:00.000Z',
+}
 
 // Far ahead of any test clock, so suites outside Billing never enter the banner window.
 export const DEFAULT_BILLING_TRIAL = {
@@ -74,6 +81,18 @@ export type BillingProfileJson = {
   }
   createdAt: string
   updatedAt: string
+}
+
+export type BillingCancellationJson = {
+  requestedAt: string
+  requestedByName: string
+  accessEndsAt: string
+}
+
+export const CANCELLATION: BillingCancellationJson = {
+  requestedAt: '2026-07-02T13:00:00.000Z',
+  requestedByName: 'Carlo Mendes',
+  accessEndsAt: '2026-07-16T03:00:00.000Z',
 }
 
 export const CARD_PAYMENT_METHOD: BillingPaymentMethodJson = {
@@ -139,16 +158,26 @@ export type BillingPendingOptions = BillingTrialDates & {
   latestCheckout?: BillingCheckoutAttemptJson
 }
 
-export type BillingActiveOptions = BillingTrialDates & {
+export type BillingPaidOptions = BillingTrialDates & {
   currentPeriodStartedAt?: string
   currentPeriodEndsAt?: string
   paymentMethod?: BillingPaymentMethodJson
+}
+
+export type BillingActiveOptions = BillingPaidOptions & {
+  canCancel?: boolean
   latestCheckout?: BillingCheckoutAttemptJson
 }
 
 type BillingTrialState = {
   trialStartedAt: string
   trialEndsAt: string
+}
+
+type BillingPeriodState = {
+  currentPeriodStartedAt: string
+  currentPeriodEndsAt: string
+  paymentMethod: BillingPaymentMethodJson
 }
 
 export type BillingMockState =
@@ -162,13 +191,14 @@ export type BillingMockState =
       origin: 'trial' | 'blocked'
     } & BillingTrialState &
       BillingSummaryExtras)
-  | ({
-      kind: 'active'
-      currentPeriodStartedAt: string
-      currentPeriodEndsAt: string
-      paymentMethod: BillingPaymentMethodJson
-    } & BillingTrialState &
+  | ({ kind: 'active'; canCancel: boolean } & BillingPeriodState &
+      BillingTrialState &
       BillingSummaryExtras)
+  | ({
+      kind: 'cancellation-scheduled' | 'blocked-after-cancellation'
+      cancellation: BillingCancellationJson
+    } & BillingPeriodState &
+      BillingTrialState)
 
 export type BillingSubscriptionSummaryJson = {
   status: string
@@ -182,6 +212,8 @@ export type BillingSubscriptionSummaryJson = {
   currentPeriodEndsAt?: string
   paymentMethod?: BillingPaymentMethodJson
   latestCheckout?: BillingCheckoutAttemptJson
+  canCancel: boolean
+  cancellation?: BillingCancellationJson
 }
 
 export type BillingRequestRecord = {
@@ -196,12 +228,16 @@ export type BillingStartCheckoutResponse =
   | { status?: 201; checkoutUrl: string }
   | BillingFailureResponse
 
+type BillingHeldResponse = { release: () => void }
+
 export type BillingModuleFixture = {
   accessRequests: URL[]
   summaryRequests: URL[]
   profileReads: URL[]
   profileSaves: BillingRequestRecord[]
   checkoutRequests: BillingRequestRecord[]
+  cancelRequests: BillingRequestRecord[]
+  resumeRequests: BillingRequestRecord[]
   install: () => Promise<void>
   mockTrial: (dates?: BillingTrialDates, extras?: BillingSummaryExtras) => Promise<void>
   mockBlockedAfterTrial: (
@@ -219,6 +255,17 @@ export type BillingModuleFixture = {
     reads: number,
     options?: BillingActiveOptions,
   ) => Promise<void>
+  mockScheduledCancellation: (options?: BillingPaidOptions) => Promise<void>
+  mockBlockedAfterCancellation: (options?: BillingPaidOptions) => Promise<void>
+  mockSummaryPatch: (patch: Record<string, unknown>) => void
+  mockCancelSubscription: (
+    failure?: BillingFailureResponse,
+    options?: { isHeld?: boolean },
+  ) => BillingHeldResponse
+  mockResumeSubscription: (
+    failure?: BillingFailureResponse,
+    options?: { isHeld?: boolean },
+  ) => BillingHeldResponse
   mockUnavailable: (status?: number) => Promise<void>
   mockPaymentRequired: (url: string | RegExp) => Promise<{ requests: URL[] }>
   mockBillingProfile: (profile: BillingProfileJson | null) => void
@@ -226,11 +273,15 @@ export type BillingModuleFixture = {
   mockStartCheckout: (
     response?: BillingStartCheckoutResponse,
     options?: { isHeld?: boolean },
-  ) => { release: () => void }
+  ) => BillingHeldResponse
 }
 
 export function billingAccessResponse(state: BillingMockState): BillingAccess {
-  if (state.kind === 'trial' || state.kind === 'active') {
+  if (
+    state.kind === 'trial' ||
+    state.kind === 'active' ||
+    state.kind === 'cancellation-scheduled'
+  ) {
     return { level: BillingAccessLevel.Full, status: state.kind }
   }
   if (state.kind === 'initial-payment-pending') {
@@ -268,7 +319,7 @@ export function subscriptionSummaryResponse(
       ? { trialStartedAt: state.trialStartedAt, trialEndsAt: state.trialEndsAt }
       : {}),
     trialUsedByEmail: state.kind === 'blocked-email-used',
-    ...(state.kind === 'active'
+    ...('paymentMethod' in state
       ? {
           currentPeriodStartedAt: state.currentPeriodStartedAt,
           currentPeriodEndsAt: state.currentPeriodEndsAt,
@@ -278,6 +329,8 @@ export function subscriptionSummaryResponse(
     ...('latestCheckout' in state && state.latestCheckout
       ? { latestCheckout: state.latestCheckout }
       : {}),
+    canCancel: state.kind === 'active' && state.canCancel,
+    ...('cancellation' in state ? { cancellation: state.cancellation } : {}),
   }
 }
 
@@ -319,18 +372,50 @@ function activeState(
     currentPeriodStartedAt = '2026-06-05T00:00:00.000Z',
     currentPeriodEndsAt = '2026-07-05T00:00:00.000Z',
     paymentMethod = CARD_PAYMENT_METHOD,
+    canCancel = true,
     latestCheckout,
     ...dates
   }: BillingActiveOptions,
 ): BillingMockState {
   return {
     kind: 'active',
+    canCancel,
     ...trialDates({ ...previousDates, ...dates }),
     currentPeriodStartedAt,
     currentPeriodEndsAt,
     paymentMethod,
     ...(latestCheckout ? { latestCheckout } : {}),
   }
+}
+
+function cancelledState(
+  kind: 'cancellation-scheduled' | 'blocked-after-cancellation',
+  {
+    currentPeriodStartedAt = PAID_PERIOD.currentPeriodStartedAt,
+    currentPeriodEndsAt = PAID_PERIOD.currentPeriodEndsAt,
+    paymentMethod = CARD_PAYMENT_METHOD,
+    ...dates
+  }: BillingPaidOptions,
+): BillingMockState {
+  return {
+    kind,
+    ...trialDates(dates),
+    currentPeriodStartedAt,
+    currentPeriodEndsAt,
+    paymentMethod,
+    cancellation: CANCELLATION,
+  }
+}
+
+function holdResponse(isHeld?: boolean) {
+  let release = () => {}
+  const gate = isHeld
+    ? new Promise<void>((resolve) => {
+        release = resolve
+      })
+    : undefined
+
+  return { gate, release }
 }
 
 function failureBody({ status, message }: BillingFailureResponse) {
@@ -362,11 +447,18 @@ export const BillingModuleFixture = (page: Page): BillingModuleFixture => {
     checkoutUrl: ASAAS_CARD_CHECKOUT_URL,
   }
   let checkoutGate: Promise<void> | undefined
+  let summaryPatch: Record<string, unknown> = {}
+  let cancelFailure: BillingFailureResponse | undefined
+  let cancelGate: Promise<void> | undefined
+  let resumeFailure: BillingFailureResponse | undefined
+  let resumeGate: Promise<void> | undefined
   const accessRequests: URL[] = []
   const summaryRequests: URL[] = []
   const profileReads: URL[] = []
   const profileSaves: BillingRequestRecord[] = []
   const checkoutRequests: BillingRequestRecord[] = []
+  const cancelRequests: BillingRequestRecord[] = []
+  const resumeRequests: BillingRequestRecord[] = []
 
   // Page headers win over the context headers that the identity fixture replaces.
   async function apply(nextState: BillingMockState) {
@@ -435,7 +527,9 @@ export const BillingModuleFixture = (page: Page): BillingModuleFixture => {
     await route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify(
-        isAccessRead ? billingAccessResponse(state) : subscriptionSummaryResponse(state),
+        isAccessRead
+          ? billingAccessResponse(state)
+          : { ...subscriptionSummaryResponse(state), ...summaryPatch },
       ),
       status: 200,
     })
@@ -517,6 +611,51 @@ export const BillingModuleFixture = (page: Page): BillingModuleFixture => {
     })
   }
 
+  // A confirmed change keeps the paid cycle, as the server does.
+  async function applyCancellationChange(isResume: boolean) {
+    if (isResume && state.kind === 'cancellation-scheduled') {
+      const { kind, cancellation, ...paid } = state
+      await switchTo({ ...paid, kind: 'active', canCancel: true })
+    }
+    if (!isResume && state.kind === 'active') {
+      const { kind, canCancel, latestCheckout, ...paid } = state
+      await switchTo({
+        ...paid,
+        kind: 'cancellation-scheduled',
+        cancellation: CANCELLATION,
+      })
+    }
+  }
+
+  async function handleCancellation(route: Route) {
+    if (!isApiRequest(route)) {
+      await route.fallback()
+      return
+    }
+
+    const record = recordRequest(route)
+    const isResume = record.method === 'DELETE'
+    ;(isResume ? resumeRequests : cancelRequests).push(record)
+    await (isResume ? resumeGate : cancelGate)
+
+    const failure = isResume ? resumeFailure : cancelFailure
+    if (failure) {
+      await route.fulfill({
+        contentType: 'application/json',
+        body: failureBody(failure),
+        status: failure.status,
+      })
+      return
+    }
+
+    await applyCancellationChange(isResume)
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify(subscriptionSummaryResponse(state)),
+      status: 200,
+    })
+  }
+
   async function handleAsaasPage(route: Route) {
     await route.fulfill({
       contentType: 'text/html',
@@ -531,12 +670,15 @@ export const BillingModuleFixture = (page: Page): BillingModuleFixture => {
     profileReads,
     profileSaves,
     checkoutRequests,
+    cancelRequests,
+    resumeRequests,
 
     async install() {
       await apply(state)
       await page.route(SUBSCRIPTION_READ_URL, handleSubscriptionRead)
       await page.route(BILLING_PROFILE_URL, handleBillingProfile)
       await page.route(START_CHECKOUT_URL, handleStartCheckout)
+      await page.route(CANCELLATION_URL, handleCancellation)
       await page.route(ASAAS_PAGE_URL, handleAsaasPage)
     },
 
@@ -586,6 +728,34 @@ export const BillingModuleFixture = (page: Page): BillingModuleFixture => {
       upcomingState = { servedReads: reads, next: activeState(dates, options) }
     },
 
+    async mockScheduledCancellation(options = {}) {
+      await switchTo(cancelledState('cancellation-scheduled', options))
+    },
+
+    async mockBlockedAfterCancellation(options = {}) {
+      await switchTo(cancelledState('blocked-after-cancellation', options))
+    },
+
+    mockSummaryPatch(patch) {
+      summaryPatch = patch
+    },
+
+    mockCancelSubscription(failure, options = {}) {
+      const { gate, release } = holdResponse(options.isHeld)
+      cancelFailure = failure
+      cancelGate = gate
+
+      return { release }
+    },
+
+    mockResumeSubscription(failure, options = {}) {
+      const { gate, release } = holdResponse(options.isHeld)
+      resumeFailure = failure
+      resumeGate = gate
+
+      return { release }
+    },
+
     async mockUnavailable(status = 500) {
       await switchTo({ kind: 'unavailable', status })
     },
@@ -628,13 +798,9 @@ export const BillingModuleFixture = (page: Page): BillingModuleFixture => {
     },
 
     mockStartCheckout(response = { checkoutUrl: ASAAS_CARD_CHECKOUT_URL }, options = {}) {
+      const { gate, release } = holdResponse(options.isHeld)
       checkoutResponse = response
-      let release = () => {}
-      checkoutGate = options.isHeld
-        ? new Promise<void>((resolve) => {
-            release = resolve
-          })
-        : undefined
+      checkoutGate = gate
 
       return { release }
     },

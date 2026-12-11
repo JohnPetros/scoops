@@ -1,7 +1,10 @@
 import type { PropsWithChildren, ReactNode } from 'react'
 
+import { cn } from '@/ui/shared/lib/utils'
+
 export type PlanCardProps = PropsWithChildren<{
   aside: ReactNode
+  cancellationNote?: string
   eyebrow: string
   hasConditions?: boolean
   monthlyPrice: string
@@ -10,6 +13,7 @@ export type PlanCardProps = PropsWithChildren<{
 
 export const PlanCard = ({
   aside,
+  cancellationNote,
   children,
   eyebrow,
   hasConditions = true,
@@ -34,9 +38,20 @@ export const PlanCard = ({
               /mês
             </span>
           </p>
-          <p className='text-[13px] font-medium text-muted-foreground'>
+          {/* On mobile the cancellation line takes the place of the features line. */}
+          <p
+            className={cn(
+              'text-[13px] font-medium text-muted-foreground',
+              cancellationNote && 'hidden sm:block',
+            )}
+          >
             Todos os recursos · usuários, produtos, pedidos e movimentações ilimitados
           </p>
+          {cancellationNote ? (
+            <p className='text-[13px] font-medium text-muted-foreground sm:mt-1.5 sm:text-xs'>
+              {cancellationNote}
+            </p>
+          ) : null}
           {hasConditions ? (
             <p className='text-xs font-semibold leading-[1.45] text-muted-foreground sm:mt-1.5'>
               Mensal · impostos inclusos · sem taxa de adesão, cancelamento ou por usuário

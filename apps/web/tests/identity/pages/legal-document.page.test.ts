@@ -141,7 +141,7 @@ test.describe('LegalDocumentPage', () => {
       'Contratar durante o teste cobra a primeira mensalidade no mesmo dia. A assinatura só é ativada quando o Asaas confirma o pagamento',
     )
     await expect(planSection).toContainText(
-      'Recursos de assinatura ainda em implementação, como cancelamento e reembolso pela interface',
+      'Recursos de assinatura ainda em implementação, como reembolso pela interface, não devem ser considerados disponíveis apenas por constarem nesta minuta.',
     )
     await expect(planSection).not.toContainText(
       'Quando a contratação paga estiver disponível',

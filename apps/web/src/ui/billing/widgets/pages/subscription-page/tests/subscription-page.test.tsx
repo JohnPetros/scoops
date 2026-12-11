@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ROUTES } from '@/constants/routes'
 import type { BillingDetailsDialogProps } from '@/ui/billing/widgets/components/billing-details-dialog'
+import type { CancelSubscriptionDialogProps } from '@/ui/billing/widgets/components/cancel-subscription-dialog'
 import type { CheckoutSummaryDialogProps } from '@/ui/billing/widgets/components/checkout-summary-dialog'
 import type { AnchorProps } from '@/ui/shared/widgets/components/anchor'
 
@@ -16,11 +17,26 @@ import type { ActiveViewProps } from '../active-view'
 import type { CheckoutReturnMessageProps } from '../checkout-return-message'
 import type { OpenCheckoutNoticeProps } from '../open-checkout-notice'
 import type { PendingPaymentViewProps } from '../pending-payment-view'
+import type { ScheduledCancellationViewProps } from '../scheduled-cancellation-view'
+import { useScheduledCancellationView } from '../scheduled-cancellation-view/use-scheduled-cancellation-view'
 import type { TrialProgressProps } from '../trial-progress'
 import type { TrialViewProps } from '../trial-view'
 import { useSubscriptionPage } from '../use-subscription-page'
 
 vi.mock('../use-subscription-page', () => ({ useSubscriptionPage: vi.fn() }))
+vi.mock('../scheduled-cancellation-view/use-scheduled-cancellation-view', () => ({
+  useScheduledCancellationView: vi.fn(),
+}))
+vi.mock('@/ui/billing/widgets/components/cancel-subscription-dialog', () => ({
+  CancelSubscriptionDialog: ({ open, onClose }: CancelSubscriptionDialogProps) =>
+    open ? (
+      <div aria-label='Cancelar assinatura?' role='dialog'>
+        <button onClick={onClose} type='button'>
+          Fechar cancelamento
+        </button>
+      </div>
+    ) : null,
+}))
 vi.mock('@/ui/shared/widgets/components/anchor', () => ({
   Anchor: ({
     children,
@@ -110,6 +126,10 @@ const detailsCloseMock = vi.fn()
 const detailsSavedMock = vi.fn()
 const summaryCloseMock = vi.fn()
 const summaryEditMock = vi.fn()
+const cancelSubscriptionMock = vi.fn()
+const cancelDialogCloseMock = vi.fn()
+const resumeMock = vi.fn()
+const useScheduledCancellationViewMock = vi.mocked(useScheduledCancellationView)
 
 type SubscriptionPageResult = ReturnType<typeof useSubscriptionPage>
 
@@ -119,12 +139,15 @@ describe('SubscriptionPage', () => {
   ): SubscriptionPageResult {
     return {
       view: 'trial',
+      announcement: undefined,
       statusPill: { icon: 'hourglass', label: 'Em teste até 15 de junho', tone: 'info' },
       checkoutReturnMessage: undefined,
       trialView: fakeTrialView(),
       blockedView: undefined,
       pendingPaymentView: undefined,
       activeView: undefined,
+      scheduledCancellationView: undefined,
+      cancelDialog: undefined,
       detailsDialog: {
         open: false,
         billingProfile: null,
@@ -238,9 +261,12 @@ describe('SubscriptionPage', () => {
   function fakeActivePage(
     paymentMethod: ActiveViewProps['paymentMethod'],
     nextChargeDetail: string,
+    canCancel = false,
+    renewalLabel = 'Renovação automática',
   ) {
     return fakeSubscriptionPage({
       view: 'active',
+      announcement: '',
       statusPill: { icon: 'circle-check', label: 'Assinatura ativa', tone: 'success' },
       trialView: undefined,
       activeView: {
@@ -249,14 +275,64 @@ describe('SubscriptionPage', () => {
         paidOn: '5 jun',
         paymentMethod,
         percentage: 12,
+        renewalLabel,
         renewsOn: '5 jul',
+        canCancel,
+        onCancelSubscription: cancelSubscriptionMock,
         ...fakeBillingProfileProps(),
+      },
+    })
+  }
+
+  function fakeScheduledPage(overrides: Partial<ScheduledCancellationViewProps> = {}) {
+    const { onEditBillingData: _onEdit, ...billing } = fakeBillingProfileProps()
+
+    return fakeSubscriptionPage({
+      view: 'cancellation-scheduled',
+      announcement: '',
+      statusPill: {
+        icon: 'calendar-x',
+        label: 'Cancelamento agendado',
+        tone: 'warning',
+      },
+      trialView: undefined,
+      scheduledCancellationView: {
+        ...billing,
+        accessEndDate: '15 de julho de 2026',
+        accessEndProgressLabel: 'Acesso até 15 jul · não renova',
+        cancellationNote:
+          'Renovação cancelada em 2 de julho por Carlo · sem reembolso proporcional',
+        consequenceTitle: 'O que acontece em 15 de julho',
+        paidOn: '15 jun',
+        paymentMethod: {
+          type: PaymentMethodType.Card,
+          status: PaymentMethodStatus.Active,
+          lastFourDigits: '4242',
+          expirationMonth: 8,
+          expirationYear: 2029,
+        },
+        percentage: 59,
+        resumeNote:
+          'Ao manter a assinatura, a renovação de 15 de julho volta a valer no cartão •••• 4242. Nada é cobrado agora.',
+        shortResumeNote:
+          'A renovação de 15 de julho volta a valer. Nada é cobrado agora.',
+        shouldFocusAccessEnd: false,
+        onAccessEndFocused: vi.fn(),
+        onResumeConflict: vi.fn(),
+        onResumed: vi.fn(),
+        ...overrides,
       },
     })
   }
 
   beforeEach(() => {
     useSubscriptionPageMock.mockReturnValue(fakeSubscriptionPage())
+    useScheduledCancellationViewMock.mockReturnValue({
+      accessEndHeadingRef: { current: null },
+      alertMessage: '',
+      isResuming: false,
+      handleResume: resumeMock,
+    })
   })
 
   afterEach(() => {
@@ -530,12 +606,6 @@ describe('SubscriptionPage', () => {
       'Pix Automático – Autorização pendente',
       'Autorize o Pix Automático no app do banco ao pagar a próxima mensalidade. Sem isso, ela chega como Pix comum.',
     ],
-    [
-      'a Pix with a cancelled authorization',
-      PaymentMethodStatus.Cancelled,
-      'Pix Automático – Autorização cancelada',
-      'Autorize o Pix Automático no app do banco ao pagar a próxima mensalidade. Sem isso, ela chega como Pix comum.',
-    ],
   ])('shows the active subscription paid by %s', (_case, status, text, hint) => {
     useSubscriptionPageMock.mockReturnValue(
       fakeActivePage(
@@ -547,10 +617,67 @@ describe('SubscriptionPage', () => {
     render(<SubscriptionPage />)
 
     expect(screen.getByText('R$ 99,90 no Pix Automático')).toBeDefined()
+    expect(screen.getByText('Renovação automática')).toBeDefined()
     const paymentCard = screen.getByRole('region', { name: 'Forma de pagamento' })
     expect(paymentCard.textContent).toContain(text)
     if (hint) expect(paymentCard.textContent).toContain(hint)
   })
+
+  it('promises no automatic debit once the Pix authorization is cancelled', () => {
+    useSubscriptionPageMock.mockReturnValue(
+      fakeActivePage(
+        {
+          type: PaymentMethodType.AutomaticPix,
+          status: PaymentMethodStatus.Cancelled,
+        },
+        'R$ 99,90 no Pix, sem débito automático',
+        true,
+        'Pagamento por Pix a cada mês',
+      ),
+    )
+
+    render(<SubscriptionPage />)
+
+    expect(screen.getByText('R$ 99,90 no Pix, sem débito automático')).toBeDefined()
+    expect(screen.getByText('Pagamento por Pix a cada mês')).toBeDefined()
+    const paymentCard = screen.getByRole('region', { name: 'Forma de pagamento' })
+    expect(paymentCard.textContent).toContain('Pix Automático – Autorização cancelada')
+    expect(paymentCard.textContent).toContain(
+      'As próximas mensalidades chegam por e-mail como Pix comum, para pagar a cada mês.',
+    )
+    expect(screen.queryByText('Renovação automática')).toBeNull()
+    expect(screen.queryByText(/Autorize o Pix Automático/)).toBeNull()
+  })
+
+  it.each([
+    [
+      PaymentMethodStatus.Cancelled,
+      'Pix Automático – Autorização cancelada',
+      'no Pix, sem débito automático',
+    ],
+    [PaymentMethodStatus.Active, 'Pix Automático', 'no Pix Automático'],
+  ])(
+    'shows the scheduled cancellation of a %s Pix with its charge method',
+    (status, title, chargeMethod) => {
+      const resumeNote = `Ao manter a assinatura, a renovação de 15 de julho volta a valer ${chargeMethod}. Nada é cobrado agora.`
+      const shortResumeNote = `A renovação de 15 de julho volta a valer ${chargeMethod}. Nada é cobrado agora.`
+      useSubscriptionPageMock.mockReturnValue(
+        fakeScheduledPage({
+          paymentMethod: { type: PaymentMethodType.AutomaticPix, status },
+          resumeNote,
+          shortResumeNote,
+        }),
+      )
+
+      render(<SubscriptionPage />)
+
+      expect(screen.getByText(resumeNote)).toBeDefined()
+      expect(screen.getByText(shortResumeNote)).toBeDefined()
+      const paymentCard = screen.getByRole('region', { name: 'Forma de pagamento' })
+      expect(within(paymentCard).getByText(title)).toBeDefined()
+      expect(paymentCard.textContent).not.toContain('Pix comum')
+    },
+  )
 
   it('does not offer the actions and tables that other deliveries own on the active screen', () => {
     useSubscriptionPageMock.mockReturnValue(
@@ -562,13 +689,127 @@ describe('SubscriptionPage', () => {
 
     render(<SubscriptionPage />)
 
-    for (const label of ['Alterar', 'Cancelar assinatura', 'Mudar para Fiscal']) {
+    for (const label of ['Alterar', 'Mudar para Fiscal']) {
       expect(screen.queryByRole('button', { name: label })).toBeNull()
     }
     expect(screen.queryByText('Histórico de cobranças')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Assinar agora' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Editar' }))
     expect(handleEditBillingDataMock).toHaveBeenCalledOnce()
+  })
+
+  it('offers Cancelar assinatura in the panel and after the cards when allowed', () => {
+    useSubscriptionPageMock.mockReturnValue(
+      fakeActivePage(
+        { type: PaymentMethodType.Card, status: PaymentMethodStatus.Active },
+        'R$ 99,90 no cartão',
+        true,
+      ),
+    )
+
+    render(<SubscriptionPage />)
+
+    // jsdom applies no breakpoints, so both placements are present.
+    const [panelAction, pageAction] = screen.getAllByRole('button', {
+      name: 'Cancelar assinatura',
+    })
+    const billingCard = screen.getByRole('region', { name: 'Dados de faturamento' })
+    expect(billingCard.compareDocumentPosition(panelAction)).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING,
+    )
+    expect(billingCard.compareDocumentPosition(pageAction)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(
+      screen.getByRole('heading', { name: /PRÓXIMA COBRANÇA\s*5 de julho de 2026/ }),
+    ).toBeDefined()
+    fireEvent.click(panelAction)
+    fireEvent.click(pageAction)
+    expect(cancelSubscriptionMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows no cancel action when the subscription cannot be cancelled', () => {
+    useSubscriptionPageMock.mockReturnValue(
+      fakeActivePage(
+        { type: PaymentMethodType.Card, status: PaymentMethodStatus.Active },
+        'R$ 99,90 no cartão',
+      ),
+    )
+
+    render(<SubscriptionPage />)
+
+    expect(screen.queryByRole('button', { name: 'Cancelar assinatura' })).toBeNull()
+  })
+
+  it('renders the cancel dialog that the page opens', () => {
+    useSubscriptionPageMock.mockReturnValue({
+      ...fakeActivePage(
+        { type: PaymentMethodType.Card, status: PaymentMethodStatus.Active },
+        'R$ 99,90 no cartão',
+        true,
+      ),
+      cancelDialog: {
+        open: true,
+        currentPeriodEndsAt: new Date('2026-07-05T00:00:00.000Z'),
+        shouldWarnAboutPix: false,
+        onCancelled: vi.fn(),
+        onClose: cancelDialogCloseMock,
+      },
+    })
+
+    render(<SubscriptionPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar cancelamento' }))
+
+    expect(cancelDialogCloseMock).toHaveBeenCalledOnce()
+  })
+
+  it('shows the scheduled cancellation with no way to change or cancel the plan', () => {
+    useSubscriptionPageMock.mockReturnValue(fakeScheduledPage())
+
+    render(<SubscriptionPage />)
+
+    expect(screen.getByText('Cancelamento agendado')).toBeDefined()
+    expect(
+      screen.getByText(
+        'Renovação cancelada em 2 de julho por Carlo · sem reembolso proporcional',
+      ),
+    ).toBeDefined()
+    expect(screen.getByText('Acesso até 15 jul · não renova')).toBeDefined()
+    expect(
+      screen.getByRole('region', { name: 'Forma de pagamento' }).textContent,
+    ).toContain('sem cobranças agendadas')
+    expect(screen.getByRole('region', { name: 'Dados de faturamento' })).toBeDefined()
+    expect(
+      screen.getByRole('region', { name: 'O que acontece em 15 de julho' }),
+    ).toBeDefined()
+    for (const label of ['Alterar', 'Editar', 'Cancelar assinatura']) {
+      expect(screen.queryByRole('button', { name: label })).toBeNull()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Manter assinatura' }))
+    expect(resumeMock).toHaveBeenCalledOnce()
+  })
+
+  it('keeps one polite status region while the view changes under it', () => {
+    useSubscriptionPageMock.mockReturnValue(
+      fakeActivePage(
+        { type: PaymentMethodType.Card, status: PaymentMethodStatus.Active },
+        'R$ 99,90 no cartão',
+      ),
+    )
+    const { rerender } = render(<SubscriptionPage />)
+    const region = screen.getByRole('status')
+    expect(region.getAttribute('aria-live')).toBe('polite')
+
+    useSubscriptionPageMock.mockReturnValue({
+      ...fakeScheduledPage(),
+      announcement: 'Cancelamento agendado. Seu acesso continua até 15 de julho de 2026.',
+    })
+    rerender(<SubscriptionPage />)
+
+    expect(screen.getByRole('status')).toBe(region)
+    expect(region.textContent).toBe(
+      'Cancelamento agendado. Seu acesso continua até 15 de julho de 2026.',
+    )
   })
 
   it('holds the billing data card back while it loads and when it is missing', () => {

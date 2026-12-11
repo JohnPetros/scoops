@@ -41,6 +41,7 @@ import { AnalyticsModuleFixture } from '@/analytics/fixtures/analytics-module-fi
 import { IDENTITY_REPOSITORIES } from '@/identity/constants'
 import { MRP_REPOSITORIES } from '@/mrp/constants'
 import { PdvAnalyticsSalesFactsProvider } from '@/shared/provision/analytics/pdv-analytics-sales-facts-provider'
+import { DatetimeProvider as ClockProvider } from '@/shared/provision/datetime/datetime-provider'
 import { BetterAuthFixture } from '@/identity/fixtures/better-auth-fixture'
 import { UserStatus } from '@scoops/core/identity/domain/structures'
 
@@ -380,6 +381,32 @@ describe('GetSalesAnalyticsController', () => {
 
       expect(sales.status).toBe(402)
       expect(stock.status).toBe(402)
+    })
+
+    it.each([
+      ['2026-07-16T02:59:59.999Z', 200],
+      ['2026-07-16T03:00:00.000Z', 402],
+    ])('answers a cancelled cycle read at %s with %i', async (now, status) => {
+      auth.setUser(managerToken, {
+        id: managerId,
+        email: 'analytics.manager@example.com',
+      })
+      await fixture.subscriptions.replace(establishmentId, {
+        status: SubscriptionStatus.CancellationScheduled,
+        cancellationScheduledAt: new Date('2026-07-16T03:00:00.000Z'),
+      })
+      const clock = vi
+        .spyOn(fixture.app.get(ClockProvider), 'now')
+        .mockReturnValue(new Date(now))
+
+      try {
+        const { sales, stock } = await callDashboardEndpoints()
+
+        expect(sales.status).toBe(status)
+        expect(stock.status).toBe(status)
+      } finally {
+        clock.mockRestore()
+      }
     })
 
     it('refuses the dashboard when the subscription is blocked', async () => {

@@ -21,8 +21,14 @@ export interface BillingProvider {
   ): Promise<PaymentMethodSnapshot | undefined>
   parseEvent(payload: unknown): BillingProviderEvent | undefined
   changePaymentMethod(request: BillingPaymentMethodChange): Promise<CheckoutSession>
-  cancelSubscription(providerSubscriptionId: string): Promise<void>
-  resumeSubscription(providerSubscriptionId: string): Promise<void>
+  cancelSubscription(request: {
+    providerSubscriptionId: string
+    lastAccessDate: Date
+  }): Promise<{ removedPaymentIds: string[] }>
+  resumeSubscription(request: {
+    providerSubscriptionId: string
+    removedPaymentIds: readonly string[]
+  }): Promise<void>
   refundCharge(providerChargeId: string): Promise<void>
   createPaymentLink(
     establishmentId: string,

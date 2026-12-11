@@ -16,6 +16,8 @@ type OperationalProviderOperation =
   | 'cancelCheckout'
   | 'findCheckoutPayment'
   | 'findPaymentMethod'
+  | 'cancelSubscription'
+  | 'resumeSubscription'
 
 type TelemetryContext = {
   route?: string

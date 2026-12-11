@@ -75,4 +75,24 @@ describe('Get Billing Access Use Case', () => {
       evaluate({ status: 'initial-payment-pending', trialEndsAt }),
     ).resolves.toEqual({ level, status: 'initial-payment-pending' })
   })
+
+  it.each([
+    [
+      '1 ms before the access end',
+      '2026-07-16T02:59:59.999Z',
+      'full',
+      'cancellation-scheduled',
+    ],
+    ['exactly at the access end', '2026-07-16T03:00:00.000Z', 'restricted', 'blocked'],
+    ['1 ms after the access end', '2026-07-16T03:00:00.001Z', 'restricted', 'blocked'],
+  ] as const)('evaluates a cancelled cycle %s', async (_, now, level, status) => {
+    datetimeProvider.now.mockReturnValue(new Date(now))
+
+    await expect(
+      evaluate({
+        status: 'cancellation-scheduled',
+        cancellationScheduledAt: new Date('2026-07-16T03:00:00.000Z'),
+      }),
+    ).resolves.toEqual({ level, status })
+  })
 })

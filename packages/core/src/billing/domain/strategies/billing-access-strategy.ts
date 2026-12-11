@@ -25,10 +25,18 @@ export class BillingAccessStrategy implements BusinessRuleStrategy<Input, Billin
 
   private isBlocked(subscription: Subscription, now: Date): boolean {
     if (subscription.status === SubscriptionStatus.Blocked) return true
+    if (this.hasCancelledCycleEnded(subscription, now)) return true
 
     return (
       subscription.status === SubscriptionStatus.Trial &&
       this.hasReached(subscription.trialEndsAt, now)
+    )
+  }
+
+  private hasCancelledCycleEnded(subscription: Subscription, now: Date): boolean {
+    return (
+      subscription.status === SubscriptionStatus.CancellationScheduled &&
+      this.hasReached(subscription.cancellationScheduledAt, now)
     )
   }
 

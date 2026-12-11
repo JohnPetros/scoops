@@ -263,15 +263,22 @@ describe('Start Billing Checkout Use Case', () => {
       })
     })
 
-    it('restores a trial whose time ran out to trial, since that is what is stored', async () => {
-      subscriptions.findByEstablishmentId.mockResolvedValue(
-        trialSubscription({ trialEndsAt: NOW }),
-      )
+    it.each([
+      ['a trial whose time ran out', trialSubscription({ trialEndsAt: NOW })],
+      [
+        'a cancelled cycle at its access end',
+        trialSubscription({
+          status: 'cancellation-scheduled',
+          cancellationScheduledAt: NOW,
+        }),
+      ],
+    ])('records blocked as the previous status of %s', async (_, subscription) => {
+      subscriptions.findByEstablishmentId.mockResolvedValue(subscription)
 
       await useCase.execute(request)
 
       expect(checkouts.add).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ previousSubscriptionStatus: 'trial' }),
+        expect.objectContaining({ previousSubscriptionStatus: 'blocked' }),
       )
     })
   })
@@ -286,7 +293,10 @@ describe('Start Billing Checkout Use Case', () => {
       ['is active', trialSubscription({ status: 'active' })],
       [
         'has a scheduled cancellation',
-        trialSubscription({ status: 'cancellation-scheduled' }),
+        trialSubscription({
+          status: 'cancellation-scheduled',
+          cancellationScheduledAt: new Date(NOW.getTime() + 1),
+        }),
       ],
       ['is in grace period', trialSubscription({ status: 'grace-period' })],
     ])('refuses a shop that %s', async (_, subscription) => {

@@ -82,6 +82,8 @@ export type IconName =
   | 'wallet'
   | 'wallet-cards'
   | 'calendar-clock'
+  | 'calendar-x'
+  | 'rotate-ccw'
   | 'hourglass'
   | 'house'
   | 'loader'

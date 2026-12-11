@@ -41,6 +41,7 @@ describe('useCheckoutReturnMessage', () => {
       trialStartedAt: new Date('2026-06-01T10:00:00.000Z'),
       trialEndsAt: new Date('2026-06-15T10:00:00.000Z'),
       trialUsedByEmail: false,
+      canCancel: false,
       ...overrides,
     }
   }
@@ -152,6 +153,11 @@ describe('useCheckoutReturnMessage', () => {
       'an automatic Pix',
       { type: PaymentMethodType.AutomaticPix, status: PaymentMethodStatus.Pending },
       'Sua assinatura do Scoops Completo está ativa. A próxima cobrança será em 5 de julho de 2026, no Pix Automático.',
+    ],
+    [
+      'a Pix with a cancelled authorization',
+      { type: PaymentMethodType.AutomaticPix, status: PaymentMethodStatus.Cancelled },
+      'Sua assinatura do Scoops Completo está ativa. A próxima cobrança será em 5 de julho de 2026, no Pix, sem débito automático.',
     ],
   ])(
     'confirms the payment for %s once the subscription is active',

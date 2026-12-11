@@ -6,16 +6,24 @@ import {
 } from '@scoops/core/billing/domain/structures'
 
 import {
+  ACTIVE_SUBSCRIPTION_COPY,
+  describeAccessEndProgress,
+  describeCancellationRequest,
+  describeConsequenceTitle,
   describeKeptAccess,
   describeLastCheckedAt,
   describeOpenCheckoutNotice,
   describePendingBanner,
+  describeResumeNote,
+  describeShortResumeNote,
   PENDING_PAYMENT_COPY,
 } from '@/ui/billing/constants/billing-copy'
 import {
   describeChargeMethod,
+  isPixAuthorizationCancelled,
   PAYMENT_METHOD_PRESENTATION,
 } from '@/ui/billing/constants/payment-method-presentation'
+import type { useFormatLastAccessDate } from '@/ui/billing/hooks/use-format-last-access-date'
 import type { useFormatDate } from '@/ui/shared/hooks/use-format-date'
 import type { IconName } from '@/ui/shared/widgets/components/icon'
 
@@ -24,12 +32,17 @@ const TRIAL_ENDING_WINDOW_IN_MS = 7 * DAY_IN_MS
 const DATE_ONLY_TIME_ZONE = 'UTC'
 
 export type FormatDate = ReturnType<typeof useFormatDate>
+export type FormatLastAccessDate = ReturnType<typeof useFormatLastAccessDate>
 
 export function formatLongDate(formatDate: FormatDate, date: Date, timeZone?: string) {
   return formatDate(date, { day: 'numeric', month: 'long', year: 'numeric', timeZone })
 }
 
-export function formatShortDate(formatDate: FormatDate, date: Date, timeZone?: string) {
+export function formatShortDate(
+  formatDate: FormatLastAccessDate,
+  date: Date,
+  timeZone?: string,
+) {
   const day = formatDate(date, { day: 'numeric', timeZone })
   const month = formatDate(date, { month: 'short', timeZone }).replace('.', '')
 
@@ -183,6 +196,17 @@ export function readActivePeriod({
   return { currentPeriodEndsAt, currentPeriodStartedAt, paymentMethod }
 }
 
+function readElapsedPercentage({
+  currentPeriodEndsAt,
+  currentPeriodStartedAt,
+}: ActiveSubscriptionPeriod) {
+  const durationInMs = currentPeriodEndsAt.getTime() - currentPeriodStartedAt.getTime()
+  const elapsedRatio =
+    durationInMs > 0 ? (Date.now() - currentPeriodStartedAt.getTime()) / durationInMs : 1
+
+  return Math.round(Math.min(1, Math.max(0, elapsedRatio)) * 100)
+}
+
 export function describeNextCharge(
   formatDate: FormatDate,
   { currentPeriodEndsAt, paymentMethod }: ActiveSubscriptionPeriod,
@@ -206,6 +230,7 @@ export type ActiveSubscriptionModel = {
   paidOn: string
   paymentMethod: PaymentMethodSnapshot
   percentage: number
+  renewalLabel: string
   renewsOn: string
 }
 
@@ -216,9 +241,6 @@ export function describeActiveSubscription({
   subscription,
 }: DescribeActiveSubscriptionParams): ActiveSubscriptionModel {
   const { currentPeriodEndsAt, currentPeriodStartedAt, paymentMethod } = period
-  const durationInMs = currentPeriodEndsAt.getTime() - currentPeriodStartedAt.getTime()
-  const elapsedRatio =
-    durationInMs > 0 ? (Date.now() - currentPeriodStartedAt.getTime()) / durationInMs : 1
   const { date, chargeMethod } = describeNextCharge(formatDate, period)
 
   return {
@@ -226,7 +248,65 @@ export function describeActiveSubscription({
     nextChargeDetail: `${formatCurrency(subscription.monthlyPrice)} ${chargeMethod}`,
     paidOn: formatShortDate(formatDate, currentPeriodStartedAt, DATE_ONLY_TIME_ZONE),
     paymentMethod,
-    percentage: Math.round(Math.min(1, Math.max(0, elapsedRatio)) * 100),
+    percentage: readElapsedPercentage(period),
+    renewalLabel: isPixAuthorizationCancelled(paymentMethod)
+      ? ACTIVE_SUBSCRIPTION_COPY.manualPixRenewalLabel
+      : ACTIVE_SUBSCRIPTION_COPY.autoRenewalLabel,
     renewsOn: formatShortDate(formatDate, currentPeriodEndsAt, DATE_ONLY_TIME_ZONE),
+  }
+}
+
+export type ScheduledCancellationModel = {
+  accessEndDate: string
+  accessEndProgressLabel: string
+  cancellationNote: string
+  consequenceTitle: string
+  paidOn: string
+  paymentMethod: PaymentMethodSnapshot
+  percentage: number
+  resumeNote: string
+  shortResumeNote: string
+}
+
+type DescribeScheduledCancellationParams = {
+  cancellation: NonNullable<SubscriptionSummary['cancellation']>
+  formatDate: FormatDate
+  formatLastAccessDate: FormatLastAccessDate
+  period: ActiveSubscriptionPeriod
+  timeZone?: string
+}
+
+export function describeScheduledCancellation({
+  cancellation,
+  formatDate,
+  formatLastAccessDate,
+  period,
+  timeZone,
+}: DescribeScheduledCancellationParams): ScheduledCancellationModel {
+  const { currentPeriodStartedAt, paymentMethod } = period
+  const { accessEndsAt, requestedAt, requestedByName } = cancellation
+  const dayOptions = { day: 'numeric', month: 'long' } as const
+  const renewalDay = formatLastAccessDate(accessEndsAt, dayOptions)
+  const chargeMethod = describeChargeMethod(paymentMethod)
+  const isPix = paymentMethod.type === PaymentMethodType.AutomaticPix
+
+  return {
+    accessEndDate: formatLastAccessDate(accessEndsAt),
+    accessEndProgressLabel: describeAccessEndProgress(
+      formatShortDate(formatLastAccessDate, accessEndsAt),
+    ),
+    cancellationNote: describeCancellationRequest(
+      formatDate(requestedAt, { ...dayOptions, timeZone }),
+      requestedByName,
+    ),
+    consequenceTitle: describeConsequenceTitle(renewalDay),
+    paidOn: formatShortDate(formatDate, currentPeriodStartedAt, DATE_ONLY_TIME_ZONE),
+    paymentMethod,
+    percentage: readElapsedPercentage(period),
+    resumeNote: describeResumeNote(renewalDay, chargeMethod),
+    shortResumeNote: describeShortResumeNote(
+      renewalDay,
+      isPix ? chargeMethod : undefined,
+    ),
   }
 }

@@ -10,6 +10,8 @@ const PROVIDER_OPERATIONS: readonly string[] = [
   'cancelCheckout',
   'findCheckoutPayment',
   'findPaymentMethod',
+  'cancelSubscription',
+  'resumeSubscription',
 ]
 
 @Injectable()

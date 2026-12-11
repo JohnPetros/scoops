@@ -120,6 +120,53 @@ test.describe('Blocked module route', () => {
     await expect(page).toHaveURL(/\/subscription\/?$/)
   })
 
+  test('tells a Manager when the cancelled subscription ended', async ({
+    page,
+    identityFixture,
+    billingFixture,
+  }) => {
+    await signInManager(identityFixture)
+    await mockShopSettings(page)
+    await billingFixture.mockBlockedAfterCancellation()
+
+    await page.goto(ROUTES.orders)
+
+    await expectBlockedFor(page, 'pdv', ROUTES.orders)
+    const alert = page.getByRole('main').getByRole('alert')
+    await expect(alert).toContainText('Pedidos está bloqueado')
+    await expect(alert).toContainText(
+      `A assinatura da sua loja terminou em 15 de julho de 2026 após o cancelamento. Assine o Scoops Completo para voltar a usar ${FEATURES}. Seus dados continuam guardados.`,
+    )
+    await expect(alert).not.toContainText('O teste da sua loja terminou')
+    await expect(alert).toContainText('Continuam disponíveis: Assinatura e Minha conta.')
+    await expect(alert).toBeFocused()
+    await alert.getByRole('link', { name: 'Ver assinatura' }).click()
+    await expect(page).toHaveURL(/\/subscription\/?$/)
+    await expect(page.getByRole('main').getByRole('alert')).toContainText(
+      'Sua assinatura terminou em 15 de julho de 2026',
+    )
+  })
+
+  test('keeps the Operator wording after a cancellation', async ({
+    page,
+    identityFixture,
+    billingFixture,
+  }) => {
+    await signInOperator(identityFixture)
+    await billingFixture.mockBlockedAfterCancellation()
+
+    await page.goto(ROUTES.orders)
+
+    await expectBlockedFor(page, 'pdv', ROUTES.orders)
+    const alert = page.getByRole('main').getByRole('alert')
+    await expect(alert).toContainText(
+      `A assinatura da loja não está ativa, por isso ${FEATURES} estão bloqueados. Peça a um gerente para regularizar a assinatura. Os dados da loja continuam guardados.`,
+    )
+    await expect(alert).not.toContainText('cancelamento')
+    await expect(alert).not.toContainText('15 de julho')
+    expect(billingFixture.summaryRequests).toHaveLength(0)
+  })
+
   test('gives a Manager the reused email sentence', async ({
     page,
     identityFixture,

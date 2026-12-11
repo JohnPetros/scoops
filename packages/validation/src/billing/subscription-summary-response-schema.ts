@@ -26,6 +26,12 @@ const latestCheckoutResponseSchema = z.object({
   url: httpUrlSchema.optional(),
 })
 
+const cancellationResponseSchema = z.object({
+  requestedAt: z.iso.datetime(),
+  requestedByName: z.string().min(1),
+  accessEndsAt: z.iso.datetime(),
+})
+
 export const subscriptionSummaryResponseSchema = z.object({
   status: z.union([z.enum(SubscriptionStatus), z.literal(BillingAccessPendingStatus)]),
   planCode: z.enum(BillingPlanCode),
@@ -38,4 +44,6 @@ export const subscriptionSummaryResponseSchema = z.object({
   currentPeriodEndsAt: z.iso.datetime().optional(),
   paymentMethod: paymentMethodResponseSchema.optional(),
   latestCheckout: latestCheckoutResponseSchema.optional(),
+  canCancel: z.boolean(),
+  cancellation: cancellationResponseSchema.optional(),
 })

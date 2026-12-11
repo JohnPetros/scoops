@@ -39,6 +39,7 @@ const useNavigationMock = vi.mocked(useNavigation)
 const useExternalNavigationMock = vi.mocked(useExternalNavigation)
 const useUrlPathnameMock = vi.mocked(useUrlPathname)
 const showErrorToastMock = vi.mocked(showErrorToast)
+const cancelSubscriptionMock = vi.fn()
 const getAccessMock = vi.fn()
 const getBillingProfileMock = vi.fn()
 const getCurrentSubscriptionMock = vi.fn()
@@ -58,6 +59,7 @@ describe('useSubscriptionPage', () => {
   function renderSubscriptionPage() {
     const value = {
       billingService: {
+        cancelSubscription: cancelSubscriptionMock,
         getAccess: getAccessMock,
         getBillingProfile: getBillingProfileMock,
         getCurrentSubscription: getCurrentSubscriptionMock,
@@ -87,6 +89,7 @@ describe('useSubscriptionPage', () => {
       trialStartedAt: new Date('2026-06-02T02:00:00.000Z'),
       trialEndsAt: new Date('2026-06-16T02:00:00.000Z'),
       trialUsedByEmail: false,
+      canCancel: false,
       ...overrides,
     }
   }
@@ -107,6 +110,39 @@ describe('useSubscriptionPage', () => {
       },
       ...overrides,
     })
+  }
+
+  // Paid on 15 June, cancelled on 2 July: access ends at midnight of 16 July.
+  function fakeScheduledSummary(
+    overrides: Partial<SubscriptionSummary> = {},
+  ): SubscriptionSummary {
+    return fakeActiveSummary({
+      status: SubscriptionStatus.CancellationScheduled,
+      currentPeriodStartedAt: new Date('2026-06-15T00:00:00.000Z'),
+      currentPeriodEndsAt: new Date('2026-07-15T00:00:00.000Z'),
+      cancellation: {
+        requestedAt: new Date('2026-07-02T15:00:00.000Z'),
+        requestedByName: 'Carlo Mendes',
+        accessEndsAt: new Date('2026-07-16T03:00:00.000Z'),
+      },
+      ...overrides,
+    })
+  }
+
+  // Stands for the heading that a view renders with the ref it receives.
+  function attachHeading(ref: unknown) {
+    const heading = document.createElement('h3')
+    heading.tabIndex = -1
+    document.body.append(heading)
+    ;(ref as { current: HTMLElement | null }).current = heading
+
+    return heading
+  }
+
+  function readCancelFinalFocus(
+    dialog: ReturnType<typeof useSubscriptionPage>['cancelDialog'],
+  ) {
+    return dialog?.finalFocus?.()
   }
 
   function fakeOpenCheckout(
@@ -180,6 +216,7 @@ describe('useSubscriptionPage', () => {
 
   afterEach(() => {
     cleanup()
+    document.body.replaceChildren()
     vi.clearAllMocks()
     vi.useRealTimers()
   })
@@ -507,6 +544,57 @@ describe('useSubscriptionPage', () => {
       )
     })
 
+    it.each([
+      [
+        'a card',
+        PaymentMethodType.Card,
+        PaymentMethodStatus.Active,
+        'R$ 99,90 no cartão',
+        'Renovação automática',
+      ],
+      [
+        'an authorized Pix',
+        PaymentMethodType.AutomaticPix,
+        PaymentMethodStatus.Active,
+        'R$ 99,90 no Pix Automático',
+        'Renovação automática',
+      ],
+      [
+        'a pending Pix',
+        PaymentMethodType.AutomaticPix,
+        PaymentMethodStatus.Pending,
+        'R$ 99,90 no Pix Automático',
+        'Renovação automática',
+      ],
+      [
+        'a refused Pix',
+        PaymentMethodType.AutomaticPix,
+        PaymentMethodStatus.Failed,
+        'R$ 99,90 no Pix Automático',
+        'Renovação automática',
+      ],
+      [
+        'a cancelled Pix',
+        PaymentMethodType.AutomaticPix,
+        PaymentMethodStatus.Cancelled,
+        'R$ 99,90 no Pix, sem débito automático',
+        'Pagamento por Pix a cada mês',
+      ],
+    ])(
+      'words the next charge and the renewal of %s',
+      async (_case, type, status, nextChargeDetail, renewalLabel) => {
+        mockSummaryBody(fakeActiveSummary({ paymentMethod: { type, status } }))
+        const { result } = renderSubscriptionPage()
+
+        await settle()
+
+        expect(result.current.activeView?.nextChargeDetail.replace(/\s/g, ' ')).toBe(
+          nextChargeDetail,
+        )
+        expect(result.current.activeView?.renewalLabel).toBe(renewalLabel)
+      },
+    )
+
     it('refreshes the access state when the page sees the subscription active', async () => {
       const invalidateQueriesSpy = vi.spyOn(queryClient, 'invalidateQueries')
       mockSummary()
@@ -522,6 +610,302 @@ describe('useSubscriptionPage', () => {
       expect(invalidateQueriesSpy).toHaveBeenCalledWith({
         queryKey: ['billing', 'access'],
       })
+    })
+  })
+
+  describe('cancellation', () => {
+    it.each([true, false])(
+      'offers the cancel action only as the summary allows it: %s',
+      async (canCancel) => {
+        mockSummaryBody(fakeActiveSummary({ canCancel }))
+        const { result } = renderSubscriptionPage()
+
+        await settle()
+
+        expect(result.current.activeView?.canCancel).toBe(canCancel)
+        // The dialog stays with the view, so a later read cannot remove it.
+        expect(result.current.cancelDialog).toMatchObject({
+          open: false,
+          currentPeriodEndsAt: new Date('2026-07-05T00:00:00.000Z'),
+        })
+        expect(result.current.scheduledCancellationView).toBeUndefined()
+        expect(result.current.announcement).toBe('')
+      },
+    )
+
+    it('opens and closes the dialog and returns focus to the opener', async () => {
+      mockSummaryBody(fakeActiveSummary({ canCancel: true }))
+      const { result } = renderSubscriptionPage()
+      await settle()
+      const opener = document.createElement('button')
+      document.body.append(opener)
+      opener.focus()
+
+      act(() => result.current.activeView?.onCancelSubscription())
+      expect(result.current.cancelDialog?.open).toBe(true)
+      act(() => result.current.cancelDialog?.onClose())
+
+      expect(result.current.cancelDialog?.open).toBe(false)
+      expect(readCancelFinalFocus(result.current.cancelDialog)).toBe(opener)
+    })
+
+    it('returns focus to the next charge when a new read removed the opener', async () => {
+      mockSummaryBody(fakeActiveSummary({ canCancel: true }))
+      const { result } = renderSubscriptionPage()
+      await settle()
+      const heading = attachHeading(result.current.activeView?.nextChargeHeadingRef)
+      const opener = document.createElement('button')
+      document.body.append(opener)
+      opener.focus()
+      act(() => result.current.activeView?.onCancelSubscription())
+
+      mockSummaryBody(fakeActiveSummary({ canCancel: false }))
+      await act(async () => result.current.handleRetry())
+      await settle()
+      opener.remove()
+
+      expect(result.current.cancelDialog?.open).toBe(true)
+      expect(readCancelFinalFocus(result.current.cancelDialog)).toBe(heading)
+    })
+
+    it('describes a scheduled cancellation with its dates and without checkout entries', async () => {
+      vi.setSystemTime(new Date('2026-07-02T15:00:00.000Z'))
+      mockSummaryBody(fakeScheduledSummary())
+      const { result } = renderSubscriptionPage()
+
+      await settle()
+
+      expect(result.current.view).toBe('cancellation-scheduled')
+      expect(result.current.statusPill).toEqual({
+        icon: 'calendar-x',
+        label: 'Cancelamento agendado',
+        tone: 'warning',
+      })
+      expect(result.current.scheduledCancellationView).toMatchObject({
+        accessEndDate: '15 de julho de 2026',
+        accessEndProgressLabel: 'Acesso até 15 jul · não renova',
+        cancellationNote:
+          'Renovação cancelada em 2 de julho por Carlo · sem reembolso proporcional',
+        consequenceTitle: 'O que acontece em 15 de julho',
+        paidOn: '15 jun',
+        percentage: 59,
+        resumeNote:
+          'Ao manter a assinatura, a renovação de 15 de julho volta a valer no cartão •••• 4242. Nada é cobrado agora.',
+        shortResumeNote:
+          'A renovação de 15 de julho volta a valer. Nada é cobrado agora.',
+        planName: 'Scoops Completo',
+        shouldFocusAccessEnd: false,
+      })
+      expect(result.current.activeView).toBeUndefined()
+      expect(result.current.cancelDialog).toBeUndefined()
+      expect(getBillingProfileMock).toHaveBeenCalled()
+    })
+
+    it('names the automatic Pix in both resume notes', async () => {
+      mockSummaryBody(
+        fakeScheduledSummary({
+          paymentMethod: {
+            type: PaymentMethodType.AutomaticPix,
+            status: PaymentMethodStatus.Active,
+          },
+        }),
+      )
+      const { result } = renderSubscriptionPage()
+
+      await settle()
+
+      expect(result.current.scheduledCancellationView).toMatchObject({
+        resumeNote:
+          'Ao manter a assinatura, a renovação de 15 de julho volta a valer no Pix Automático. Nada é cobrado agora.',
+        shortResumeNote:
+          'A renovação de 15 de julho volta a valer no Pix Automático. Nada é cobrado agora.',
+      })
+    })
+
+    it('promises no automatic debit in the resume notes of a cancelled Pix', async () => {
+      mockSummaryBody(
+        fakeScheduledSummary({
+          paymentMethod: {
+            type: PaymentMethodType.AutomaticPix,
+            status: PaymentMethodStatus.Cancelled,
+          },
+        }),
+      )
+      const { result } = renderSubscriptionPage()
+
+      await settle()
+
+      expect(result.current.scheduledCancellationView).toMatchObject({
+        resumeNote:
+          'Ao manter a assinatura, a renovação de 15 de julho volta a valer no Pix, sem débito automático. Nada é cobrado agora.',
+        shortResumeNote:
+          'A renovação de 15 de julho volta a valer no Pix, sem débito automático. Nada é cobrado agora.',
+      })
+    })
+
+    it.each([
+      [
+        'a pending Pix',
+        PaymentMethodType.AutomaticPix,
+        PaymentMethodStatus.Pending,
+        true,
+      ],
+      [
+        'an authorized Pix',
+        PaymentMethodType.AutomaticPix,
+        PaymentMethodStatus.Active,
+        true,
+      ],
+      [
+        'a cancelled Pix',
+        PaymentMethodType.AutomaticPix,
+        PaymentMethodStatus.Cancelled,
+        false,
+      ],
+      [
+        'a refused Pix',
+        PaymentMethodType.AutomaticPix,
+        PaymentMethodStatus.Failed,
+        false,
+      ],
+      ['a card', PaymentMethodType.Card, PaymentMethodStatus.Active, false],
+    ])(
+      'tells the dialog whether %s loses a Pix authorization',
+      async (_case, type, status, shouldWarnAboutPix) => {
+        mockSummaryBody(
+          fakeActiveSummary({ canCancel: true, paymentMethod: { type, status } }),
+        )
+        const { result } = renderSubscriptionPage()
+
+        await settle()
+
+        expect(result.current.cancelDialog?.shouldWarnAboutPix).toBe(shouldWarnAboutPix)
+      },
+    )
+
+    it.each([
+      ['without the cancellation', { cancellation: undefined }],
+      ['without a period', { currentPeriodStartedAt: undefined }],
+    ])('fails closed for a scheduled cancellation %s', async (_case, overrides) => {
+      mockSummaryBody(fakeScheduledSummary(overrides))
+      const { result } = renderSubscriptionPage()
+
+      await settle()
+
+      expect(result.current.view).toBe('error')
+      expect(result.current.scheduledCancellationView).toBeUndefined()
+    })
+
+    it('announces a scheduled cancellation and asks the new view to take focus', async () => {
+      mockSummaryBody(fakeActiveSummary({ canCancel: true }))
+      const { result } = renderSubscriptionPage()
+      await settle()
+      act(() => result.current.activeView?.onCancelSubscription())
+
+      const cancelled = fakeScheduledSummary()
+      act(() => {
+        result.current.cancelDialog?.onCancelled(cancelled)
+        result.current.cancelDialog?.onClose()
+      })
+      mockSummaryBody(cancelled)
+      await act(async () => result.current.handleRetry())
+      await settle()
+
+      expect(result.current.view).toBe('cancellation-scheduled')
+      expect(result.current.announcement).toBe(
+        'Cancelamento agendado. Seu acesso continua até 15 de julho de 2026.',
+      )
+      expect(result.current.scheduledCancellationView?.shouldFocusAccessEnd).toBe(true)
+
+      act(() => result.current.scheduledCancellationView?.onAccessEndFocused())
+
+      expect(result.current.scheduledCancellationView?.shouldFocusAccessEnd).toBe(false)
+    })
+
+    it('announces a kept subscription and focuses the next charge once it shows', async () => {
+      mockSummaryBody(fakeActiveSummary({ canCancel: true }))
+      const { result } = renderSubscriptionPage()
+      await settle()
+      const heading = attachHeading(result.current.activeView?.nextChargeHeadingRef)
+      mockSummaryBody(fakeScheduledSummary())
+      await act(async () => result.current.handleRetry())
+      await settle()
+
+      act(() =>
+        result.current.scheduledCancellationView?.onResumed(
+          'Assinatura mantida. A renovação de 15 de julho de 2026 volta a valer.',
+        ),
+      )
+      // The scheduled view is still shown, so the focus waits.
+      expect(document.activeElement).toBe(document.body)
+
+      mockSummaryBody(fakeActiveSummary({ canCancel: true }))
+      await act(async () => result.current.handleRetry())
+      await settle()
+
+      expect(result.current.view).toBe('active')
+      expect(document.activeElement).toBe(heading)
+      expect(result.current.announcement).toBe(
+        'Assinatura mantida. A renovação de 15 de julho de 2026 volta a valer.',
+      )
+    })
+
+    it('focuses Assinar agora once a resume conflict shows the block', async () => {
+      const ended = fakeScheduledSummary({ status: SubscriptionStatus.Blocked })
+      mockSummaryBody(ended)
+      const { result } = renderSubscriptionPage()
+      await settle()
+      const button = document.createElement('button')
+      document.body.append(button)
+      const ref = result.current.blockedView?.subscribeButtonRef as {
+        current: HTMLElement | null
+      }
+      ref.current = button
+      mockSummaryBody(fakeScheduledSummary())
+      await act(async () => result.current.handleRetry())
+      await settle()
+
+      act(() => result.current.scheduledCancellationView?.onResumeConflict())
+      // The scheduled view is still shown, so the focus waits.
+      expect(document.activeElement).toBe(document.body)
+
+      mockSummaryBody(ended)
+      await act(async () => result.current.handleRetry())
+      await settle()
+
+      expect(result.current.view).toBe('blocked')
+      expect(document.activeElement).toBe(button)
+    })
+
+    it('does not reopen the dialog after the view leaves and comes back', async () => {
+      mockSummaryBody(fakeActiveSummary({ canCancel: true }))
+      const { result } = renderSubscriptionPage()
+      await settle()
+      act(() => result.current.activeView?.onCancelSubscription())
+
+      mockSummaryBody(fakeScheduledSummary())
+      await act(async () => result.current.handleRetry())
+      await settle()
+      mockSummaryBody(fakeActiveSummary({ canCancel: true }))
+      await act(async () => result.current.handleRetry())
+      await settle()
+
+      expect(result.current.cancelDialog?.open).toBe(false)
+    })
+
+    it('says when a cancelled subscription ended instead of the trial', async () => {
+      mockSummary({
+        status: SubscriptionStatus.Blocked,
+        cancellation: fakeScheduledSummary().cancellation,
+      })
+      const { result } = renderSubscriptionPage()
+
+      await settle()
+
+      expect(result.current.view).toBe('blocked')
+      expect(result.current.blockedView?.title).toBe(
+        'Sua assinatura terminou em 15 de julho de 2026',
+      )
     })
   })
 

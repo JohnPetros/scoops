@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/ui/shadcn/dialog'
+import { cn } from '@/ui/shared/lib/utils'
 import { Icon, type IconName } from '@/ui/shared/widgets/components/icon'
 
 export type BillingDialogLayoutProps = PropsWithChildren<{
@@ -25,6 +26,8 @@ export type BillingDialogLayoutProps = PropsWithChildren<{
   isBusy: boolean
   footer: ReactNode
   alertMessage?: string
+  tone?: 'primary' | 'danger'
+  className?: string
   finalFocus?: ComponentProps<typeof DialogContent>['finalFocus']
   onSubmit: FormEventHandler<HTMLFormElement>
 }>
@@ -32,6 +35,7 @@ export type BillingDialogLayoutProps = PropsWithChildren<{
 export const BillingDialogLayout = ({
   alertMessage,
   children,
+  className,
   closeLabel,
   description,
   finalFocus,
@@ -40,10 +44,14 @@ export const BillingDialogLayout = ({
   isBusy,
   onSubmit,
   title,
+  tone = 'primary',
 }: BillingDialogLayoutProps) => {
   return (
     <DialogContent
-      className='flex max-h-[calc(100dvh-12px)] flex-col gap-0 rounded-2xl shadow-dialog sm:max-h-[calc(100dvh-48px)] sm:max-w-[min(640px,calc(100%-2rem))] max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0'
+      className={cn(
+        'flex max-h-[calc(100dvh-12px)] flex-col gap-0 rounded-2xl shadow-dialog sm:max-h-[calc(100dvh-48px)] sm:max-w-[min(640px,calc(100%-2rem))] max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-[20px] max-sm:border-x-0 max-sm:border-b-0',
+        className,
+      )}
       finalFocus={finalFocus}
       showCloseButton={false}
     >
@@ -52,7 +60,12 @@ export const BillingDialogLayout = ({
           <span aria-hidden='true' className='h-1 w-10 rounded-full bg-border' />
         </div>
         <DialogHeader className='flex shrink-0 flex-row items-start gap-3 border-b border-border-soft px-4 pt-3.5 pb-3.5 sm:gap-3.5 sm:px-6 sm:pt-6 sm:pb-4'>
-          <span className='grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-primary sm:size-11'>
+          <span
+            className={cn(
+              'grid size-10 shrink-0 place-items-center rounded-xl sm:size-11',
+              tone === 'danger' ? 'bg-danger-soft text-danger' : 'bg-accent text-primary',
+            )}
+          >
             <Icon className='size-5' name={icon} />
           </span>
           <div className='flex min-w-0 flex-1 flex-col gap-1'>

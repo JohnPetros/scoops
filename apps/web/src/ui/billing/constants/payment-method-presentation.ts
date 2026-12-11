@@ -45,6 +45,9 @@ export const PAYMENT_METHOD_OPTIONS = [
 export const PIX_AUTHORIZATION_HINT =
   'Autorize o Pix Automático no app do banco ao pagar a próxima mensalidade. Sem isso, ela chega como Pix comum.'
 
+export const PIX_CANCELLED_AUTHORIZATION_HINT =
+  'As próximas mensalidades chegam por e-mail como Pix comum, para pagar a cada mês.'
+
 const PIX_AUTHORIZATION_STATUS_SUFFIX: Record<PaymentMethodStatus, string | undefined> = {
   [PaymentMethodStatus.Active]: undefined,
   [PaymentMethodStatus.Pending]: 'Autorização pendente',
@@ -57,6 +60,20 @@ export type PaymentMethodDescription = {
   title: string
   detail?: string
   hint?: string
+}
+
+export function isPixAuthorizationCancelled({ type, status }: PaymentMethodSnapshot) {
+  return (
+    type === PaymentMethodType.AutomaticPix && status === PaymentMethodStatus.Cancelled
+  )
+}
+
+// An authorization that cancelling the subscription would still take away.
+export function hasRevocablePixAuthorization({ type, status }: PaymentMethodSnapshot) {
+  return (
+    type === PaymentMethodType.AutomaticPix &&
+    (status === PaymentMethodStatus.Pending || status === PaymentMethodStatus.Active)
+  )
 }
 
 function formatCardExpiration(month?: number, year?: number) {
@@ -89,7 +106,11 @@ function describeAutomaticPix(snapshot: PaymentMethodSnapshot): PaymentMethodDes
     return { icon, title: label, detail: 'Débito mensal autorizado no app do banco.' }
   }
 
-  return { icon, title: `${label} – ${suffix}`, hint: PIX_AUTHORIZATION_HINT }
+  const hint = isPixAuthorizationCancelled(snapshot)
+    ? PIX_CANCELLED_AUTHORIZATION_HINT
+    : PIX_AUTHORIZATION_HINT
+
+  return { icon, title: `${label} – ${suffix}`, hint }
 }
 
 export function describePaymentMethod(
@@ -101,6 +122,7 @@ export function describePaymentMethod(
 }
 
 export function describeChargeMethod(snapshot: PaymentMethodSnapshot) {
+  if (isPixAuthorizationCancelled(snapshot)) return 'no Pix, sem débito automático'
   if (snapshot.type === PaymentMethodType.AutomaticPix) return 'no Pix Automático'
 
   return snapshot.lastFourDigits

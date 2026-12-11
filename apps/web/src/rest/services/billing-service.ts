@@ -14,6 +14,18 @@ import {
   subscriptionSummaryMapper,
 } from '@/rest/mappers/billing'
 
+function mapSubscriptionSummaryResponse(response: RestResponse<unknown>) {
+  if (!response.isSuccessful) {
+    return response as unknown as RestResponse<SubscriptionSummary>
+  }
+
+  return new RestResponse({
+    body: subscriptionSummaryMapper(response.body),
+    statusCode: response.statusCode,
+    headers: response.headers,
+  })
+}
+
 export const BillingService = (restClient: RestClient): IBillingService => ({
   async getAccess() {
     const response = await restClient.get<unknown>('/subscriptions/access')
@@ -26,14 +38,7 @@ export const BillingService = (restClient: RestClient): IBillingService => ({
   },
   async getCurrentSubscription() {
     const response = await restClient.get<unknown>('/subscriptions/current')
-    if (!response.isSuccessful) {
-      return response as unknown as RestResponse<SubscriptionSummary>
-    }
-    return new RestResponse({
-      body: subscriptionSummaryMapper(response.body),
-      statusCode: response.statusCode,
-      headers: response.headers,
-    })
+    return mapSubscriptionSummaryResponse(response)
   },
   async getBillingProfile() {
     const response = await restClient.get<unknown>('/billing-profile')
@@ -63,5 +68,13 @@ export const BillingService = (restClient: RestClient): IBillingService => ({
       statusCode: response.statusCode,
       headers: response.headers,
     })
+  },
+  async cancelSubscription(input) {
+    const response = await restClient.post<unknown>('/subscriptions/cancellation', input)
+    return mapSubscriptionSummaryResponse(response)
+  },
+  async resumeSubscription() {
+    const response = await restClient.delete<unknown>('/subscriptions/cancellation')
+    return mapSubscriptionSummaryResponse(response)
   },
 })

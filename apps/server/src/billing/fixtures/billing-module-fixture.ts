@@ -2,9 +2,22 @@ import { randomUUID } from 'node:crypto'
 
 import type { INestApplication, Type } from '@nestjs/common'
 import type { TestingModuleBuilder } from '@nestjs/testing'
-import type { Subscription } from '@scoops/core/billing/domain/entities'
-import { SubscriptionFaker } from '@scoops/core/billing/domain/entities/fakers'
 import type {
+  Subscription,
+  SubscriptionCancellation,
+} from '@scoops/core/billing/domain/entities'
+import {
+  SubscriptionCancellationFaker,
+  SubscriptionFaker,
+} from '@scoops/core/billing/domain/entities/fakers'
+import {
+  PaymentMethodStatus,
+  PaymentMethodType,
+  SubscriptionStatus,
+} from '@scoops/core/billing/domain/structures'
+import type {
+  SubscriptionCancellationsRepository,
+  SubscriptionChangeLock,
   SubscriptionsRepository,
   TrialEligibilitiesRepository,
 } from '@scoops/core/billing/interfaces'
@@ -19,6 +32,7 @@ import type { EventPayload, InngestFunction } from 'inngest'
 
 import { BillingModule } from '@/billing/billing.module'
 import { BILLING_PROVIDERS, BILLING_REPOSITORIES } from '@/billing/constants'
+import { subscriptionCancellationModel } from '@/billing/database/drizzle/models/subscription-cancellation-model'
 import { trialEligibilityModel } from '@/billing/database/drizzle/models/trial-eligibility-model'
 import { AsaasStubServer } from '@/billing/fixtures/asaas-stub-server'
 import { AsaasBillingProvider } from '@/billing/provision/asaas-billing-provider'
@@ -27,6 +41,7 @@ import { IdentitySeeder } from '@/identity/database/identity-seeder'
 import type { BetterAuthFixture } from '@/identity/fixtures/better-auth-fixture'
 import { IdentityModule } from '@/identity/identity.module'
 import { BetterAuthSessionIssuer } from '@/identity/provision/auth'
+import { DrizzleClient } from '@/shared/database/drizzle/drizzle-client'
 import { eventModel } from '@/shared/database/drizzle/models/event-model'
 import { InngestClient } from '@/shared/messaging/inngest/inngest-client'
 import { InngestFixture } from '@/shared/messaging/inngest/inngest-fixture'
@@ -48,6 +63,7 @@ const BILLING_FIXTURE_IMPORTS = [
 ]
 
 const ASAAS_TEST_TIMEOUT_MS = 200
+const PENDING_CHARGE_DUE_DATES = ['2026-07-15', '2026-08-15'] as const
 
 const ASAAS_TEST_CREDENTIALS = {
   apiKey: 'asaas-test-api-key-for-the-local-stub',
@@ -216,6 +232,14 @@ export class BillingModuleFixture {
     return this.restFixture.get(BILLING_REPOSITORIES.subscriptions)
   }
 
+  get subscriptionCancellations(): SubscriptionCancellationsRepository {
+    return this.restFixture.get(BILLING_REPOSITORIES.subscriptionCancellations)
+  }
+
+  get subscriptionChangeLock(): SubscriptionChangeLock {
+    return this.restFixture.get(BILLING_REPOSITORIES.subscriptionChangeLock)
+  }
+
   get trialEligibilities(): TrialEligibilitiesRepository {
     return this.restFixture.get(BILLING_REPOSITORIES.trialEligibilities)
   }
@@ -251,6 +275,74 @@ export class BillingModuleFixture {
         ...overrides,
       }),
     )
+  }
+
+  // A card subscription paid on 15 June 2026, renewing on 15 July.
+  seedActiveSubscription(overrides: Partial<Subscription> = {}): Promise<Subscription> {
+    const establishmentId =
+      overrides.establishmentId ?? BillingModuleFixture.accounts.establishmentId
+
+    return this.seedSubscription({
+      status: SubscriptionStatus.Active,
+      trialStartedAt: undefined,
+      trialEndsAt: undefined,
+      currentPeriodStartedAt: new Date('2026-06-15T00:00:00.000Z'),
+      currentPeriodEndsAt: new Date('2026-07-15T00:00:00.000Z'),
+      providerCustomerId: `cus_${establishmentId}`,
+      providerSubscriptionId: `sub_${establishmentId}`,
+      paymentMethod: {
+        type: PaymentMethodType.Card,
+        status: PaymentMethodStatus.Active,
+        brand: 'VISA',
+        lastFourDigits: '4242',
+      },
+      ...overrides,
+      establishmentId,
+    })
+  }
+
+  async seedSubscriptionCancellation(
+    subscription: Subscription,
+    overrides: Partial<SubscriptionCancellation> = {},
+  ): Promise<SubscriptionCancellation> {
+    const cancellation = SubscriptionCancellationFaker.fake({
+      subscriptionId: subscription.id,
+      establishmentId: subscription.establishmentId,
+      requestedByUserId: BillingModuleFixture.accounts.managerId,
+      ...overrides,
+    })
+    const added = await this.subscriptionCancellations.add(cancellation)
+
+    if (!cancellation.resumedAt) return added
+
+    return this.subscriptionCancellations.replace(added.id, {
+      resumedAt: cancellation.resumedAt,
+    })
+  }
+
+  // Charges held by the Asaas stub, which lists, removes and restores them.
+  seedPendingCharges(
+    subscription: Subscription,
+    dueDates: readonly string[] = PENDING_CHARGE_DUE_DATES,
+  ): string[] {
+    return dueDates.map((dueDate) =>
+      String(
+        this.asaasStubServer.storePayment({
+          subscription: subscription.providerSubscriptionId,
+          customer: subscription.providerCustomerId,
+          dueDate,
+        }).id,
+      ),
+    )
+  }
+
+  // Raw rows, so a test can prove which columns and values are persisted.
+  findSubscriptionCancellationRows() {
+    return this.restFixture
+      .get(DrizzleClient)
+      .requireDatabase()
+      .select()
+      .from(subscriptionCancellationModel)
   }
 
   // Raw rows, so a test can prove which columns and values are persisted.
@@ -304,8 +396,10 @@ export class BillingModuleFixture {
   }
 
   findOutboxEvents(eventName: string) {
-    return this.requireInngestFixture()
-      .database.select()
+    return this.restFixture
+      .get(DrizzleClient)
+      .requireDatabase()
+      .select()
       .from(eventModel)
       .where(eq(eventModel.eventName, eventName))
   }

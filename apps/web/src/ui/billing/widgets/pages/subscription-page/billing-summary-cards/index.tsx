@@ -11,7 +11,8 @@ export type BillingSummaryCardsProps = {
   paymentMethod: PaymentMethodCardProps
   billingProfile?: BillingProfile | null
   isLoadingBillingProfile: boolean
-  onEditBillingData: () => void
+  // Without it the billing data is read only, as while a cancellation is scheduled.
+  onEditBillingData?: () => void
 }
 
 export const BillingSummaryCards = ({

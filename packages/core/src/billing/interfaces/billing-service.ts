@@ -4,6 +4,7 @@ import type {
 } from '#billing/domain/entities/billing-profile.ts'
 import type { BillingAccess } from '#billing/domain/structures/billing-access.ts'
 import type { PaymentMethodType } from '#billing/domain/structures/payment-method-type.ts'
+import type { SubscriptionCancellationReason } from '#billing/domain/structures/subscription-cancellation-reason.ts'
 import type { SubscriptionSummary } from '#billing/domain/structures/subscription-summary.ts'
 import type { RestResponse } from '#shared/responses/rest-response.ts'
 
@@ -18,4 +19,8 @@ export interface BillingService {
     paymentMethod: PaymentMethodType
     termsAccepted: true
   }): Promise<RestResponse<{ checkoutUrl: string }>>
+  cancelSubscription(input: {
+    reason?: SubscriptionCancellationReason
+  }): Promise<RestResponse<SubscriptionSummary>>
+  resumeSubscription(): Promise<RestResponse<SubscriptionSummary>>
 }

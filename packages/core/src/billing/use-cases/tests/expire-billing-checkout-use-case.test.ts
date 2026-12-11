@@ -271,6 +271,7 @@ describe('Expire Billing Checkout Use Case', () => {
       })
       expect(subscriptions.replace).toHaveBeenCalledExactlyOnceWith('establishment-id', {
         status: 'active',
+        cancellationScheduledAt: null,
         currentPeriodStartedAt: CONFIRMED_AT,
         currentPeriodEndsAt: NEXT_DUE_DATE,
         paymentMethod: {
@@ -375,6 +376,7 @@ describe('Expire Billing Checkout Use Case', () => {
     function expectActivatedWith(paymentMethod: PaymentMethodSnapshot) {
       expect(subscriptions.replace).toHaveBeenCalledExactlyOnceWith('establishment-id', {
         status: 'active',
+        cancellationScheduledAt: null,
         currentPeriodStartedAt: CONFIRMED_AT,
         currentPeriodEndsAt: NEXT_DUE_DATE,
         paymentMethod,

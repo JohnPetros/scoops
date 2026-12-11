@@ -64,6 +64,7 @@ export class BillingCheckoutSettlementStrategy
       },
       subscriptionChanges: {
         status: SubscriptionStatus.Active,
+        cancellationScheduledAt: null,
         currentPeriodStartedAt: payment.confirmedAt ?? now,
         paymentMethod: payment.paymentMethod ?? this.getDefaultPaymentMethod(checkout),
         ...(payment.nextDueDate ? { currentPeriodEndsAt: payment.nextDueDate } : {}),

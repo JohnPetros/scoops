@@ -1,3 +1,4 @@
+import { SCHEDULED_CANCELLATION_COPY } from '@/ui/billing/constants/billing-copy'
 import { Badge } from '@/ui/shadcn/badge'
 import { cn } from '@/ui/shared/lib/utils'
 import { Icon, type IconName } from '@/ui/shared/widgets/components/icon'
@@ -13,6 +14,12 @@ export type SubscriptionStatusPillProps = {
   icon: IconName
   label: string
   tone: keyof typeof TONE_CLASS_NAMES
+}
+
+export const SCHEDULED_CANCELLATION_PILL: SubscriptionStatusPillProps = {
+  icon: 'calendar-x',
+  label: SCHEDULED_CANCELLATION_COPY.pillLabel,
+  tone: 'warning',
 }
 
 export const SubscriptionStatusPill = ({
