@@ -1,6 +1,6 @@
 ---
 title: Scoops Completo cancellation and resumption
-status: in_progress
+status: completed
 revision: 4
 source:
   type: issue
@@ -12,7 +12,12 @@ scope:
   - apps/web (Subscription page, cancel dialog, blocked wording, REST client, Terms of Use)
   - Doop canvas `Scoops`, page `💳 Billing` (read only)
 last_updated_at: 2026-12-11
+evaluation: ./evaluation.md
 ---
+
+# Completed outcome
+
+Revision 4 delivered cancellation and resumption of Scoops Completo across Core, Validation, Server and Web: a Manager cancels the renewal with one confirmation and an optional reason, keeps full access until the end of the paid period, can keep the subscription before then, and the shop is blocked afterwards. Asaas is changed first and undone on failure, one change per shop runs at a time, and an Automatic Pix authorization is marked cancelled with the renewal. All 34 acceptance criteria passed, including four real Asaas Sandbox runs, and all 40 GitHub checks passed on `ed0de3ca`. Known limitations are listed in section 1; see the [Evaluation](./evaluation.md).
 
 # Scoops Completo cancellation and resumption
 

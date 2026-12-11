@@ -3,7 +3,7 @@ title: Scoops Completo cancellation and resumption — plan
 spec: ./spec.md
 spec_revision: 4
 evaluation: ./evaluation.md
-status: in_progress
+status: completed
 updated_at: 2026-12-11
 ---
 

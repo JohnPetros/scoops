@@ -3,7 +3,7 @@ feature: "billing/scoops-completo-cancellation"
 spec: ./spec.md
 spec_revision: 4
 plan: ./plan.md
-status: ready
+status: completed
 updated_at: 2026-12-11
 ---
 
@@ -11,7 +11,7 @@ updated_at: 2026-12-11
 
 Evaluation of Spec revision `4` against the current implementation.
 
-Current result: ready. Review cycle 1 on PR 90: FND-29 to FND-31 fixed and verified (EV-31); FND-28 accepted as a known limitation by the user. CI on the corrected head is still to pass.
+Current result: completed. All 34 acceptance criteria passed. Review cycle 1 on PR 90: FND-29 to FND-31 fixed and verified (EV-31); FND-28 accepted as a known limitation by the user. All 40 GitHub checks passed on the implementation candidate `ed0de3ca`.
 
 ## Acceptance matrix
 
@@ -155,15 +155,27 @@ Journey G is covered in full; its step 2 retention statement is policy text.
 | FND-28: a failed restore after a failed cancel loses the removed charge id | Spec §1 Known limitations; Spec §3 | Updated | The limitation is stated; the stored-intent design is a follow-up, not a rule |
 | FND-29 to FND-31: the charge paths of the adapter lacked controller tests | `controllers-testing-rules.md` | No change | The Rule already asks for them; the cases are added |
 
+## PR CI quality gate
+
+| ID | Workflow | Head SHA | Result | Run |
+| --- | --- | --- | --- | --- |
+| CI-01 | Core CI | `ed0de3ca6611015d65205e339f56fecdab328b6d` | passed: Complexity, Core, Core architecture, Core code, Core tests and coverage, Core types, Mutation PR 1/4 to 4/4, Mutation target branch 1/4 to 4/4 and Mutation score: 15 of 15 passed. Coverage floors passed (statements 88.5%, branches 84.66%, functions 91.04%, lines 89.39%); changed lines 99.24%, changed branches 100%. Billing's mutation score 95.68% on the candidate against 84.23% on the target branch (its threshold is temporarily suspended) | [run](https://github.com/JohnPetros/scoops/actions/runs/48836153214) |
+| CI-02 | Server CI | `ed0de3ca6611015d65205e339f56fecdab328b6d` | passed: Complexity, Server, Server architecture, Server build, Server code, Server controller tests, Server job tests and Server types, plus Server coverage: 9 of 9 passed. Coverage floors passed (statements 81.57%, branches 67.41%, functions 82.29%, lines 84.16%); changed lines 95.93%, changed branches 84.31% | [run](https://github.com/JohnPetros/scoops/actions/runs/48836153101) |
+| CI-03 | Validation CI | `ed0de3ca6611015d65205e339f56fecdab328b6d` | passed: Complexity, Validation, Validation architecture, Validation code and Validation types: 5 of 5 passed | [run](https://github.com/JohnPetros/scoops/actions/runs/48836153126) |
+| CI-04 | Web CI | `ed0de3ca6611015d65205e339f56fecdab328b6d` | passed: Complexity, Web, Web architecture, Web build, Web code, Web route tests 1/4 to 4/4, Web types and Web widget tests: 11 of 11 passed. Coverage floors passed (statements 62.41%, branches 61.1%, functions 61.77%, lines 63.95%); changed lines 84.11%, changed branches 95.72% | [run](https://github.com/JohnPetros/scoops/actions/runs/48836153240) |
+| CI-05 | Core, Server, Validation and Web CI (superseded) | `255b6a8b3cb00fa1f5954ff57736383321fc414f` | passed on the first published head, before review cycle 1 | [Core](https://github.com/JohnPetros/scoops/actions/runs/48826327796), [Server](https://github.com/JohnPetros/scoops/actions/runs/48826327810), [Validation](https://github.com/JohnPetros/scoops/actions/runs/48826327860), [Web](https://github.com/JohnPetros/scoops/actions/runs/48826327837) |
+
+The 40 checks of CI-01 to CI-04 are all the checks GitHub reported on this head. The closure commit that records this table is checked on its own head and reported in the conclusion summary, not appended here. No separate Email CI, deploy or release workflow applies: the delivery changes no email package, deploy configuration or release.
+
 ## Continuation handoff
 
 - **Branch/candidate:** `feat/scoops-completo-cancellation` at `8ca18968` plus the uncommitted implementation
-- **Progress:** review cycle 1 fixed and verified locally (EV-31); not yet published
+- **Progress:** delivered, reviewed and closed; CI passed on `ed0de3ca`
 - **Interrupted/uncommitted paths:** none intended after publication. The same PR carries the MinIO profile (FND-02), the button font fix (FND-22) and the `AGENTS.md` frames rule. Excluded: `env.local`, which holds local secrets and is not ignored by Git, and `.nvmrc`, a local Node 26 choice while CI runs Node 22. A rewrite of `skills-lock.json` by a local skills restore was reverted
 - **Unfinished criteria:** none
-- **Blockers and stale evidence:** none. CI must pass again on the corrected head. The Sandbox webhook still points at a stopped tunnel address
-- **Latest checkers:** EV-31 passed; CI on `255b6a8b` passed before this cycle
-- **Next useful action:** commit, push, pass CI, reply to and resolve the four review threads, close the Spec
+- **Blockers and stale evidence:** none. The Sandbox webhook still points at a stopped tunnel address
+- **Latest checkers:** EV-31 and CI-01 to CI-04 passed
+- **Next useful action:** reply to and resolve the four review threads, then the PR is ready for human review; follow-ups are the stored-charge-id design (FND-28) and the next-charge date check (FND-19)
 
 ## History
 
@@ -183,3 +195,4 @@ Journey G is covered in full; its step 2 retention statement is policy text.
 
 | 2026-12-11 | Review cycle 1 on PR 90 by an automated reviewer: four threads classified (one contract question, three in-contract test gaps); evaluation reopened, Spec revision kept |
 | 2026-12-11 | Review cycle 1: user accepted FND-28 as a known limitation; Evaluation `ready` |
+| 2026-12-11 | CI passed on `ed0de3ca` (40 of 40); Evaluation, Plan and Spec set to `completed` |
