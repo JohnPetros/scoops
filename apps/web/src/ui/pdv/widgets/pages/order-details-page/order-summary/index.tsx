@@ -33,7 +33,7 @@ export const OrderSummary = ({ order }: OrderSummaryProps) => {
       >
         <AccordionItem value='order-information'>
           <AccordionHeader>
-            <AccordionTrigger>
+            <AccordionTrigger className='text-sm font-bold'>
               <span className='flex items-center gap-2'>
                 <Icon className='size-5 text-primary' name='clipboard-list' /> Informações
                 do pedido
@@ -108,7 +108,7 @@ export const OrderSummary = ({ order }: OrderSummaryProps) => {
         {order.channel ? (
           <AccordionItem value='order-totals'>
             <AccordionHeader>
-              <AccordionTrigger>
+              <AccordionTrigger className='text-sm font-bold'>
                 <span className='flex items-center gap-2'>
                   <Icon className='size-5 text-primary' name='store' />
                   {order.channel.name}
