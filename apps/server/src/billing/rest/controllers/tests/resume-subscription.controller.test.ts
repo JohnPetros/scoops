@@ -343,6 +343,59 @@ describe('Resume Subscription Controller [DELETE /subscriptions/cancellation]', 
     await expectStillScheduled(stored)
   })
 
+  it('removes again a charge whose restore Asaas applied without answering', async () => {
+    const { chargeIds } = await seedCancelledShop()
+    const stored = await findSubscription()
+    stub().hangOnceAfterApplying(`POST /payments/${chargeIds[0]}/restore`)
+
+    const response = await resume()
+
+    expect(response.status).toBe(503)
+    expect(stubbedRoutes()).toContain(`DELETE /payments/${chargeIds[0]}`)
+    expect(stub().requestsTo('PUT /subscriptions/:id')).toHaveLength(0)
+    for (const chargeId of chargeIds)
+      expect(stub().findStoredPayment(chargeId)?.deleted).toBe(true)
+    await expectStillScheduled(stored)
+  })
+
+  it('counts a charge as restored when Asaas refuses because it is already restored', async () => {
+    const { chargeIds } = await seedCancelledShop()
+    const [alreadyRestoredId = ''] = chargeIds
+    stub().respondOnce(`POST /payments/${alreadyRestoredId}/restore`, () => {
+      stub().storePayment({
+        ...stub().findStoredPayment(alreadyRestoredId),
+        deleted: false,
+      })
+
+      return {
+        status: 400,
+        body: { errors: [{ code: 'invalid_action', description: 'Já restaurada.' }] },
+      }
+    })
+
+    const response = await resume()
+
+    expect(response.status).toBe(200)
+    expect(response.body).toMatchObject({ status: 'active' })
+    for (const chargeId of chargeIds)
+      expect(stub().findStoredPayment(chargeId)?.deleted).toBe(false)
+  })
+
+  it('answers 503 and keeps the cancellation scheduled when Asaas refuses a charge that is still removed', async () => {
+    const { chargeIds } = await seedCancelledShop()
+    const stored = await findSubscription()
+    stub().reject(`POST /payments/${chargeIds[0]}/restore`)
+
+    const response = await resume()
+
+    expect(response.status).toBe(503)
+    expect(stubbedRoutes()).not.toContain(`DELETE /payments/${chargeIds[0]}`)
+    expect(stub().requestsTo('PUT /subscriptions/:id')).toHaveLength(0)
+    for (const chargeId of chargeIds)
+      expect(stub().findStoredPayment(chargeId)?.deleted).toBe(true)
+    await expectStillScheduled(stored)
+  })
+
   it.each([
     ['an Operator of the shop', accounts.operatorToken, 403],
     ['an Operator of another shop', accounts.foreignOperatorToken, 403],

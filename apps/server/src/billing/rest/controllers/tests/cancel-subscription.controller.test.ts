@@ -391,6 +391,77 @@ describe('Cancel Subscription Controller [POST /subscriptions/cancellation]', ()
     },
   )
 
+  it('keeps a pending charge due before the last day of access', async () => {
+    const { chargeIds, subscription } = await seedPayingShop()
+    const [earlierChargeId = ''] = fixture.seedPendingCharges(subscription, [
+      '2026-06-15',
+    ])
+
+    const response = await cancel()
+
+    expect(response.status).toBe(200)
+    expect(stubbedRoutes()).not.toContain(`DELETE /payments/${earlierChargeId}`)
+    expect(stub().findStoredPayment(earlierChargeId)?.deleted).toBe(false)
+    expect(await fixture.findSubscriptionCancellationRows()).toStrictEqual([
+      expect.objectContaining({ removedProviderPaymentIds: chargeIds }),
+    ])
+  })
+
+  it('restores a charge whose removal Asaas applied without answering', async () => {
+    const { chargeIds } = await seedPayingShop()
+    const stored = await findSubscription()
+    stub().hangOnceAfterApplying(`DELETE /payments/${chargeIds[0]}`)
+
+    const response = await cancel()
+
+    expect(response.status).toBe(503)
+    expect(stubbedRoutes()).toContain(`POST /payments/${chargeIds[0]}/restore`)
+    expect(stub().requestsTo('PUT /subscriptions/:id')).toHaveLength(0)
+    for (const chargeId of chargeIds)
+      expect(stub().findStoredPayment(chargeId)?.deleted).toBe(false)
+    expect(await findSubscription()).toStrictEqual(stored)
+    await expectNothingRecorded()
+  })
+
+  it('counts a charge as removed when Asaas refuses because it is already removed', async () => {
+    const { chargeIds } = await seedPayingShop()
+    const [alreadyRemovedId = ''] = chargeIds
+    stub().respondOnce(`DELETE /payments/${alreadyRemovedId}`, () => {
+      stub().storePayment({
+        ...stub().findStoredPayment(alreadyRemovedId),
+        deleted: true,
+      })
+
+      return {
+        status: 400,
+        body: { errors: [{ code: 'invalid_action', description: 'Já removida.' }] },
+      }
+    })
+
+    const response = await cancel()
+
+    expect(response.status).toBe(200)
+    expect(await fixture.findSubscriptionCancellationRows()).toStrictEqual([
+      expect.objectContaining({ removedProviderPaymentIds: chargeIds }),
+    ])
+  })
+
+  it('answers 503 and changes nothing when Asaas refuses a charge that is still pending', async () => {
+    const { chargeIds } = await seedPayingShop()
+    const stored = await findSubscription()
+    stub().reject(`DELETE /payments/${chargeIds[0]}`)
+
+    const response = await cancel()
+
+    expect(response.status).toBe(503)
+    expect(stubbedRoutes()).not.toContain(`POST /payments/${chargeIds[0]}/restore`)
+    expect(stub().requestsTo('PUT /subscriptions/:id')).toHaveLength(0)
+    for (const chargeId of chargeIds)
+      expect(stub().findStoredPayment(chargeId)?.deleted).toBe(false)
+    expect(await findSubscription()).toStrictEqual(stored)
+    await expectNothingRecorded()
+  })
+
   it.each([
     ['an Operator of the shop', accounts.operatorToken, 403],
     ['an Operator of another shop', accounts.foreignOperatorToken, 403],
