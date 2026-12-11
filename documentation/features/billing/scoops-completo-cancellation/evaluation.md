@@ -11,7 +11,7 @@ updated_at: 2026-12-11
 
 Evaluation of Spec revision `4` against the current implementation.
 
-Current result: ready. All 34 acceptance criteria have current evidence and no finding blocks delivery.
+Current result: ready. Review cycle 1 on PR 90: FND-29 to FND-31 fixed and verified (EV-31); FND-28 accepted as a known limitation by the user. CI on the corrected head is still to pass.
 
 ## Acceptance matrix
 
@@ -86,6 +86,7 @@ Current result: ready. All 34 acceptance criteria have current evidence and no f
 | EV-28 | Revision 4 | `vitest run` on core Billing; `test:mutation --files` on the cancel use case; `vitest run --project controllers` on the cancel, resume and summary routes; core and server `check:types` and `check:architecture`; `check:complexity`; `check:test-integrity`; biome; `check:spec-implementation`; one independent reviewer in both the Spec Reviewer and Implementation Reviewer roles, after implementation | 292/292 core and 58/58 route tests passed; 68 mutants killed, 0 survived; checks pass. No blocker; its wording finding was applied. Supersedes the cancel figures of EV-25 | passed |
 | EV-29 | Closure preflight | `check:spec-implementation --require-plan`; biome on the 127 changed code files; web `check:architecture`; `git diff --check`; server and web `build`; Playwright `tests/identity/pages/forgot-password.page.test.ts` for the button font fix; a scan of the diff for secret values; REST client file for the subscription routes | All pass: 127 contracted paths and 18 tasks completed; 4 biome warnings, none new; both builds; 4/4 browser tests; no local secret value or key pattern in the diff; `subscriptions.rest` covers cancel and resume. `origin/main` has not moved from the baseline. Earlier type, test and mutation evidence is still current | passed |
 | EV-30 | Visual review before publication | Independent Visual Reviewer on all 12 Design Contract frames, then a recheck of its findings; after the FND-27 correction: biome, web `check:types`, `vitest run src/ui/billing`, Playwright `tests/billing/pages/subscription.page.test.ts`; Playwright CLI captures `apps/web/.playwright-cli/screenshots/review-fix/` (real cancel and resume; resume loading and 503 by interception; Pix desktop states by rewriting only the payment method of real responses) | No blocking defect; all 12 `updatedAt` values match. Four findings closed. 338/338 unit and 126 browser tests passed; no console error, no overflow at 320 px; the shop ended `active` | passed |
+| EV-31 | Review cycle 1 tests (FND-29 to FND-31) | `vitest run --project controllers cancel-subscription resume-subscription`; four temporary breaks of the Asaas adapter, each reverted (date filter dropped; unconfirmed change ignored; already-changed refusal ignored; refusal always accepted); server `check:types`; biome; `check:test-integrity`; `check:complexity`; `git diff --check` | 50/50 passed. Each break failed the new tests that target it: FND-29 1, FND-30 2, FND-31 accepted-refusal 2 and still-pending refusal 2. No source changed. All static checks pass | passed |
 
 ## Manual evidence
 
@@ -118,7 +119,7 @@ Current result: ready. All 34 acceptance criteria have current evidence and no f
 | FND-16 | defect | Implementation Reviewer | FR-09 | resolved | The ended wording appeared for a shop re-subscribing with a payment under analysis; now only for `blocked` (EV-18) |
 | FND-17 | defect, minor | Implementation Reviewer | FR-06 | resolved | An unanswered `endDate` clear with no stored charges could not be undone (EV-17) |
 | FND-18 | follow-up | Implementation Reviewer | AC-26, AC-32 | resolved | Automatic Pix authorization events during `cancellation-scheduled` were dropped. Now applied (FR-16, EV-25), and seen in MV-02 run 2 |
-| FND-19 | external behavior unconfirmed, pre-existing source | Implementation Reviewer | MV-01 | accepted | If Asaas had already generated the next charge when the period end was read from `nextDueDate`, the stored date is a month late and cancel leaves an earlier charge pending. MV-01 must check that no pending charge due before the last day of access remains. Disposition: No change in this delivery. The date is read by unchanged checkout code and renewal belongs to PRQ-06. MV-01 showed that cancel removes the pending charge when the stored date matches it. Follow-up recommended, because a late reading would leave a charge to be collected |
+| FND-19 | external behavior unconfirmed, pre-existing source | Implementation Reviewer | MV-01 | accepted | If Asaas had already generated the next charge when the period end was read from `nextDueDate`, the stored date is a month late and cancel leaves an earlier charge pending. MV-01 must check that no pending charge due before the last day of access remains. Disposition: No change in this delivery. The date is read by unchanged checkout code and renewal belongs to PRQ-06. MV-01 showed that cancel removes the pending charge when the stored date matches it. Follow-up recommended, because a late reading would leave a charge to be collected. Observed on 2026-12-11: once the next charge exists, `nextDueDate` is one month beyond it, so the premise holds; how late activation must be is still unconfirmed |
 | FND-20 | visual, minor | Visual Reviewer | AC-03, AC-11, MV-04 | resolved | Dialog and info alert radii corrected to 12px (EV-18). The three 500-weight paragraphs are accepted, matching the existing views. The `t9-cancellation` captures use a fallback font, so typography and wrapping are still to be proven in MV-04 |
 | FND-21 | test gap, accepted | Implementation Reviewer (revision 2) | AC-09 | accepted | No server test reaches the `expectedStatus` clause of `replace`: the use case re-reads first, and Rules forbid tests aimed at a repository. Core tests prove the argument is passed |
 | FND-22 | outside the Spec | Orchestrator | AC-03, AC-11, MV-04 | resolved | A separate, uncommitted fix to global button fonts changed how buttons render after the revision 1 captures. MV-04 must judge typography with that fix. MV-04 judged the screens with it |
@@ -127,6 +128,10 @@ Current result: ready. All 34 acceptance criteria have current evidence and no f
 | FND-25 | product question | Web Builder (revision 3) | FR-05, FR-16 | accepted | A refused (`failed`) authorization still says "no Pix Automático" and "Renovação automática" and asks to authorize at the next payment. This follows the Spec but may promise a debit that will not happen. FR-16 also does not name the payment-confirmed return message, which now shows the cancelled wording. Disposition: No change in this delivery. The wording for a refused authorization predates it and the Spec keeps it. To be raised as its own product decision |
 | FND-26 | proof gap | MV-02 | AC-26, FR-03, FR-06 | resolved | No Pix run had a pending Asaas charge on or after the last day of access, so removing and restoring charges has only stub proof. MV-01 must include such a charge, or the gap must be accepted. MV-01 had none either. Asaas documents that it creates each subscription charge 40 days before the due date, or 14 or 7 if the account is so set. The next one, due 2027-01-11, did not exist yet 31 days ahead. Check the Sandbox again later and repeat cancel and resume once it exists. Closed by the second MV-01 run. A Pix subscription with a pending charge was not exercised; the route and adapter are the same |
 | FND-27 | visual, minor | Visual Reviewer | AC-01, AC-04, AC-11, AC-17, AC-25 | resolved | `Cancelar assinatura` sat 6px below its frame position on Active desktop; corrected with a top margin that keeps the 24px target. The same review asked for resume loading and failure, Pix desktop and settled focus captures, all taken (EV-30). The stale comment about the removed global font rule was replaced |
+| FND-28 | defect, edge case, contract question | PR review ([thread](https://github.com/JohnPetros/scoops/pull/90#discussion_r4890776989)) | AC-08, FR-03, FR-06 | accepted | If Asaas fails the end-date update and then the restore too, the charge stays deleted while the shop shows `active`, and its id is not stored, so a retry skips it and resume never restores it. Spec §3 records a failed undo only in telemetry. The proposed fix (store the ids before the first `DELETE`) changes the Contract. Disposition: the user chose on 2026-12-11 to record it as a known limitation instead of amending the Spec; added to the Spec's Known limitations. A follow-up task proposes storing the ids before the first removal |
+| FND-29 | test gap | PR review ([thread](https://github.com/JohnPetros/scoops/pull/90#discussion_r4890777616)) | AC-05, AC-06 | resolved | No cancel test keeps a pending charge due before the last day of access; dropping the date filter would delete it unnoticed. Added `keeps a pending charge due before the last day of access` in `cancel-subscription.controller.test.ts` (EV-31) |
+| FND-30 | test gap | PR review ([thread](https://github.com/JohnPetros/scoops/pull/90#discussion_r4890778141)) | AC-08, AC-13 | resolved | No controller test makes a charge removal or restore hang after Asaas applied it, so the undo of an unconfirmed charge change is untested for cancel and for resume. Added the cancel and resume cases with `hangOnceAfterApplying` on the charge routes (EV-31) |
+| FND-31 | test gap | PR review ([thread](https://github.com/JohnPetros/scoops/pull/90#discussion_r4890778655)) | AC-08, AC-14 | resolved | No controller test makes a charge delete or restore answer 400 for a charge already in the target state (expect success) or not (expect 503 and no change). Added four cases, accepted and still-changed, for cancel and for resume (EV-31) |
 
 ## Delivery disposition
 
@@ -147,16 +152,18 @@ Journey G is covered in full; its step 2 retention statement is policy text.
 | FND-06: an unlayered global rule overrode utility fonts | `global.css`; `forgot-password.page.test.ts` | No change | The test guards it |
 | Screen changes were proposed before the canvas showed them | `AGENTS.md` | Updated | The user asked for frames first |
 | FND-14: overlapping provider changes | Spec FR-15 | No change | Specific to this feature |
+| FND-28: a failed restore after a failed cancel loses the removed charge id | Spec §1 Known limitations; Spec §3 | Updated | The limitation is stated; the stored-intent design is a follow-up, not a rule |
+| FND-29 to FND-31: the charge paths of the adapter lacked controller tests | `controllers-testing-rules.md` | No change | The Rule already asks for them; the cases are added |
 
 ## Continuation handoff
 
 - **Branch/candidate:** `feat/scoops-completo-cancellation` at `8ca18968` plus the uncommitted implementation
-- **Progress:** implemented, reviewed and verified for revision 4; ready for publication
+- **Progress:** review cycle 1 fixed and verified locally (EV-31); not yet published
 - **Interrupted/uncommitted paths:** none intended after publication. The same PR carries the MinIO profile (FND-02), the button font fix (FND-22) and the `AGENTS.md` frames rule. Excluded: `env.local`, which holds local secrets and is not ignored by Git, and `.nvmrc`, a local Node 26 choice while CI runs Node 22. A rewrite of `skills-lock.json` by a local skills restore was reverted
 - **Unfinished criteria:** none
-- **Blockers and stale evidence:** none. The Sandbox webhook still points at a stopped tunnel address
-- **Latest checkers:** EV-30 passed
-- **Next useful action:** commit, open the PR and pass CI
+- **Blockers and stale evidence:** none. CI must pass again on the corrected head. The Sandbox webhook still points at a stopped tunnel address
+- **Latest checkers:** EV-31 passed; CI on `255b6a8b` passed before this cycle
+- **Next useful action:** commit, push, pass CI, reply to and resolve the four review threads, close the Spec
 
 ## History
 
@@ -172,3 +179,7 @@ Journey G is covered in full; its step 2 retention statement is policy text.
 | 2026-12-11 | User paid the card shop; MV-01, MV-03 and MV-04 passed; local server, web and tunnel stopped |
 | 2026-12-11 | Conclusion started: charge removal proven in the Sandbox, closure checks passed, Evaluation `ready` |
 | 2026-12-11 | Visual review of all 12 frames before publication; FND-27 corrected and rechecked |
+| 2026-12-11 | Published as https://github.com/JohnPetros/scoops/pull/90 at `255b6a8b`; CI running |
+
+| 2026-12-11 | Review cycle 1 on PR 90 by an automated reviewer: four threads classified (one contract question, three in-contract test gaps); evaluation reopened, Spec revision kept |
+| 2026-12-11 | Review cycle 1: user accepted FND-28 as a known limitation; Evaluation `ready` |

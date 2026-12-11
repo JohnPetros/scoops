@@ -104,6 +104,11 @@ screen, the blocked wording after a cancellation and the Terms of Use sentence.
   although the message says nothing changed. The webhook then marks it.
 - An authorization webhook handled while Asaas still reports the old status stores that status.
   The webhook of the cancellation then corrects it.
+- If a cancel fails after Asaas removed charges and restoring one of them also fails, that charge
+  stays removed while the shop shows `active`. Its id is not stored, so a retry skips it and a
+  later resume does not restore it. The failed restore is recorded in telemetry only. The user
+  chose to record this on 2026-12-11 (review of PR 90) instead of storing the ids before the
+  first removal, which would change the Contract and is left to a follow-up.
 - Whether Asaas offers a new Pix authorization with a later charge is unknown.
 - That later charges are payable as regular Pix follows Asaas's documentation and the
   subscription's Pix billing type; no later charge existed to observe.

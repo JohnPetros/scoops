@@ -32,10 +32,10 @@ unassigned or a kebab-case <responsibility>-builder name. -->
 | T11 | Web legal document: Terms of Use sentence and its Playwright test | Direct | none | completed | none |
 | T12 | Authority document: this Spec | Direct | none | completed | none |
 | T13 | Core: change-lock port and the lock steps of cancel and resume, with their unit tests | Direct | none | completed | revision 2 |
-| T14 | Server: lock table, adapter, wiring, routes and controller tests | Direct | T13 | completed | revision 2 |
+| T14 | Server: lock table, adapter, wiring, routes and controller tests | Direct | T13 | completed | revision 2; review cycle 1: FND-29 to FND-31 |
 | T15 | Web: in-progress feedback in the dialog and the Scheduled view, with tests | Direct | T14 | completed | revision 2 |
 | T16 | Core: cancel stores the Automatic Pix authorization and authorization events also apply while scheduled, with unit tests | Direct | none | completed | revision 3 |
-| T17 | Server: cancel controller tests for the stored authorization | Direct | T16 | completed | revision 3 |
+| T17 | Server: cancel controller tests for the stored authorization | Direct | T16 | completed | revision 3; review cycle 1: FND-29 to FND-31 |
 | T18 | Web: Pix warning in the dialog and cancelled-authorization texts, with tests | pix-authorization-web-builder | none | completed | revision 3 |
 
 ## Progress
@@ -118,8 +118,8 @@ unassigned or a kebab-case <responsibility>-builder name. -->
 | `apps/server/src/billing/rest/controllers/resume-subscription.controller.ts` | Create | T14 | FR-06, FR-12, AC-13, AC-14, AC-15, AC-16, AC-23, FR-15 | completed | revised for revision 2 |
 | `apps/server/src/billing/rest/controllers/get-current-subscription.controller.ts` | Modify | T6 | FR-11, AC-22 | completed | none |
 | `apps/server/src/billing/rest/controllers/index.ts` | Modify | T6 | FR-03, FR-06 | completed | none |
-| `apps/server/src/billing/rest/controllers/tests/cancel-subscription.controller.test.ts` | Create | T17 | AC-02, AC-05, AC-06, AC-07, AC-08, AC-23, FR-15, FR-16, AC-31 | completed | revised for revision 4 |
-| `apps/server/src/billing/rest/controllers/tests/resume-subscription.controller.test.ts` | Create | T14 | AC-13, AC-14, AC-15, AC-16, AC-23, FR-15 | completed | revised for revision 2 |
+| `apps/server/src/billing/rest/controllers/tests/cancel-subscription.controller.test.ts` | Create | T17 | AC-02, AC-05, AC-06, AC-07, AC-08, AC-23, FR-15, FR-16, AC-31 | completed | revised for revision 4; review cycle 1: FND-29 to FND-31 |
+| `apps/server/src/billing/rest/controllers/tests/resume-subscription.controller.test.ts` | Create | T14 | AC-13, AC-14, AC-15, AC-16, AC-23, FR-15 | completed | revised for revision 2; review cycle 1: FND-29 to FND-31 |
 | `apps/server/src/billing/rest/controllers/tests/get-current-subscription.controller.test.ts` | Modify | T6 | AC-22 | completed | none |
 | `apps/server/src/billing/rest/controllers/tests/get-billing-access.controller.test.ts` | Modify | T6 | AC-18 | completed | none |
 | `apps/server/src/billing/rest/controllers/tests/start-billing-checkout.controller.test.ts` | Modify | T6 | AC-19 | completed | none |
