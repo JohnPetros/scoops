@@ -2,9 +2,13 @@ import { CANCEL_SUBSCRIPTION_LABEL } from '@/ui/billing/constants/billing-copy'
 import { Button } from '@/ui/shadcn/button'
 import { cn } from '@/ui/shared/lib/utils'
 
-// The label carries the type styles: the global `button` font rule outranks utilities.
+// The panel button keeps a 24px target; the negative margin puts its text where the
+// frame does.
 const PLACEMENT_CLASS_NAMES = {
-  panel: { button: 'hidden h-6 self-end px-0 sm:inline-flex', label: 'text-[11px]' },
+  panel: {
+    button: '-mt-1.5 hidden h-6 self-end px-0 sm:inline-flex',
+    label: 'text-[11px]',
+  },
   page: { button: 'h-11 self-center px-4 sm:hidden', label: 'text-sm' },
 } as const
 
