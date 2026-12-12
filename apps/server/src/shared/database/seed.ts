@@ -53,7 +53,6 @@ import { PDV_REPOSITORIES } from '@/pdv/constants'
 const SEED_ESTABLISHMENT_ID = '00000000-0000-4000-8000-000000000001'
 const SEED_BLOCKED_ESTABLISHMENT_ID = '00000000-0000-4000-8000-000000000002'
 const SEED_TIMESTAMP = new Date('2026-01-01T00:00:00.000Z')
-const SEED_PASSWORD = '12345678'
 const SEED_USERS = {
   manager: {
     id: '3d2396d2-b747-45cb-bb4a-89b25ed6b457',
@@ -848,7 +847,7 @@ async function seedDatabase() {
     app = await NestFactory.createApplicationContext(AppModule, {
       logger: ['error', 'warn'],
     })
-    parseSeedEnv()
+    const { SCOOPS_SEED_USER_PASSWORD: seedUserPassword } = parseSeedEnv()
     const auth = app.get<BetterAuthInstance>(IDENTITY_PROVIDERS.betterAuth)
     const identitySeeder = app.get(IdentitySeeder)
     const billingSeeder = app.get(BillingSeeder)
@@ -856,7 +855,7 @@ async function seedDatabase() {
     const pdvSeeder = app.get(PdvSeeder)
     const communicationSeeder = app.get(CommunicationSeeder)
 
-    await resetSeedUsers(auth)
+    await resetSeedUsers(auth, seedUserPassword)
     await communicationSeeder.clear()
     await billingSeeder.clear()
     await identitySeeder.clear()
@@ -916,7 +915,7 @@ async function seedDatabase() {
       buildSeedBilling(app.get<TrialEmailHashProvider>(BILLING_PROVIDERS.trialEmailHash)),
     )
     await communicationSeeder.run({ notifications: SEED_NOTIFICATIONS })
-    await verifySeedUsers(auth)
+    await verifySeedUsers(auth, seedUserPassword)
     await mrpSeeder.run({
       accompanimentTypes: [...SEED_ACCOMPANIMENT_TYPES],
       products: [...SEED_PRODUCTS],
@@ -1025,10 +1024,10 @@ async function seedDatabase() {
   }
 }
 
-async function verifySeedUsers(auth: BetterAuthInstance) {
+async function verifySeedUsers(auth: BetterAuthInstance, password: string) {
   for (const seedUser of Object.values(SEED_USERS)) {
     const result = await auth.api.signInEmail({
-      body: { email: seedUser.email, password: SEED_PASSWORD },
+      body: { email: seedUser.email, password },
     })
 
     if (result.user?.id !== seedUser.id) {
@@ -1040,7 +1039,7 @@ async function verifySeedUsers(auth: BetterAuthInstance) {
   }
 }
 
-async function resetSeedUsers(auth: BetterAuthInstance): Promise<void> {
+async function resetSeedUsers(auth: BetterAuthInstance, password: string): Promise<void> {
   const context = await auth.$context
   const users = await context.internalAdapter.listUsers()
 
@@ -1059,7 +1058,7 @@ async function resetSeedUsers(auth: BetterAuthInstance): Promise<void> {
       accountId: user.id,
       providerId: 'credential',
       userId: user.id,
-      password: await context.password.hash(SEED_PASSWORD),
+      password: await context.password.hash(password),
     })
   }
 }

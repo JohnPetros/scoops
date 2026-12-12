@@ -329,13 +329,17 @@ Seeders must also follow these rules:
   module clears and runs in dependency order when cross-module foreign keys
   require it;
 - centralize execution in `apps/server/src/shared/database/seed.ts`. It must
-  verify `HMS_SERVER_APP_MODE` is `dev` or `stg` before any cleanup or insertion,
-  abort in every other mode, require `HMS_USER_SEED_PASSWORD` in `dev` and `stg`, and
-  close the Nest application context in a `finally` block;
+  verify `SCOOPS_SERVER_APP_MODE` is `dev` or `stg` before any cleanup or
+  insertion, abort in every other mode, and close the Nest application context in
+  a `finally` block;
+- take the seed accounts' password from `SCOOPS_SEED_USER_PASSWORD`, parsed by
+  the shared seed env schema. In `dev` it is optional and falls back to the
+  public development password `12345678`. In `stg` it is required and must not
+  be that public password, because the repository is public and staging is
+  reachable from the internet. Never log or print the password;
 - expose the operation through the server's `db:seed` command. Running seeds
-  must never be part of application bootstrap or production deployment. Staging
-  deployment explicitly runs the seed after migrations, so its database is
-  reset and repopulated on every server deployment.
+  must never be part of application bootstrap or any deployment. The staging
+  database is reseeded only when someone runs `db:seed` against it by hand.
 
 ## Server imports use aliases
 
