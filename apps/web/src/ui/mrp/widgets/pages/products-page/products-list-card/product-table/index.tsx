@@ -88,7 +88,7 @@ export const ProductTable = ({
                 <Button
                   aria-label={`Ordenar por ${label}`}
                   className={cn(
-                    'h-auto w-full justify-start gap-1.5 border-0 bg-transparent px-0 py-0 transition-colors hover:bg-transparent hover:text-foreground focus-visible:rounded-sm',
+                    'h-auto w-full justify-start gap-1.5 border-0 bg-transparent px-0 py-0 text-xs font-semibold transition-colors hover:bg-transparent hover:text-foreground focus-visible:rounded-sm',
                     align === 'right' && 'justify-end',
                     isActive && 'text-foreground',
                   )}

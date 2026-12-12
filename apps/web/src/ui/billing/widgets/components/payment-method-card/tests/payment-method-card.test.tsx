@@ -66,6 +66,41 @@ describe('PaymentMethodCard', () => {
     expect(screen.getByText(PIX_AUTHORIZATION_HINT)).toBeDefined()
   })
 
+  it('says that a cancelled Pix authorization turns into a monthly Pix', () => {
+    render(
+      <PaymentMethodCard
+        paymentMethod={{
+          type: PaymentMethodType.AutomaticPix,
+          status: PaymentMethodStatus.Cancelled,
+        }}
+        state='active'
+      />,
+    )
+
+    expect(screen.getByText('Pix Automático – Autorização cancelada')).toBeDefined()
+    expect(
+      screen.getByText(
+        'As próximas mensalidades chegam por e-mail como Pix comum, para pagar a cada mês.',
+      ),
+    ).toBeDefined()
+    expect(screen.queryByText(PIX_AUTHORIZATION_HINT)).toBeNull()
+  })
+
+  it('keeps the next-payment hint for a refused Pix authorization', () => {
+    render(
+      <PaymentMethodCard
+        paymentMethod={{
+          type: PaymentMethodType.AutomaticPix,
+          status: PaymentMethodStatus.Failed,
+        }}
+        state='active'
+      />,
+    )
+
+    expect(screen.getByText('Pix Automático – Autorização recusada')).toBeDefined()
+    expect(screen.getByText(PIX_AUTHORIZATION_HINT)).toBeDefined()
+  })
+
   it.each([
     [
       PaymentMethodType.Card,
@@ -84,6 +119,49 @@ describe('PaymentMethodCard', () => {
     expect(screen.getByText(detail)).toBeDefined()
     expect(screen.getByText(PENDING_PAYMENT_COPY.paymentChipLabel)).toBeDefined()
   })
+
+  it('says that no charge is scheduled for a cancelled card renewal', () => {
+    render(
+      <PaymentMethodCard
+        paymentMethod={{
+          type: PaymentMethodType.Card,
+          status: PaymentMethodStatus.Active,
+          lastFourDigits: '4242',
+          expirationMonth: 8,
+          expirationYear: 2029,
+        }}
+        state='unscheduled'
+      />,
+    )
+
+    expect(screen.getByText('Cartão de crédito •••• 4242')).toBeDefined()
+    expect(screen.getByText('Válido até 08/29 · sem cobranças agendadas')).toBeDefined()
+    // The narrow layout drops the expiration.
+    expect(screen.getByText('Sem cobranças agendadas')).toBeDefined()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it.each([
+    [PaymentMethodStatus.Active, 'Pix Automático'],
+    [PaymentMethodStatus.Pending, 'Pix Automático – Autorização pendente'],
+    [PaymentMethodStatus.Cancelled, 'Pix Automático – Autorização cancelada'],
+  ])(
+    'names the %s automatic Pix with no scheduled charge and no next-payment hint',
+    (status, title) => {
+      render(
+        <PaymentMethodCard
+          paymentMethod={{ type: PaymentMethodType.AutomaticPix, status }}
+          state='unscheduled'
+        />,
+      )
+
+      expect(screen.getByText(title)).toBeDefined()
+      expect(screen.getByText('Sem cobranças agendadas')).toBeDefined()
+      expect(screen.queryByText('Débito mensal autorizado no app do banco.')).toBeNull()
+      expect(screen.queryByText(PIX_AUTHORIZATION_HINT)).toBeNull()
+      expect(screen.queryByText(/chegam por e-mail como Pix comum/)).toBeNull()
+    },
+  )
 
   it('lets the review chip wrap below the text instead of squeezing it', () => {
     render(

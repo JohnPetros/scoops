@@ -50,6 +50,7 @@ function subscriptionSummary(
     trialStartedAt: new Date(TRIAL_ENDS_AT.getTime() - 14 * DAY_IN_MS),
     trialEndsAt: TRIAL_ENDS_AT,
     trialUsedByEmail: false,
+    canCancel: false,
     ...overrides,
   }
 }

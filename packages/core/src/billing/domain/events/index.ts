@@ -6,4 +6,5 @@ export * from '#billing/domain/events/subscription-cancellation-scheduled-event.
 export * from '#billing/domain/events/subscription-activated-event.ts'
 export * from '#billing/domain/events/subscription-blocked-event.ts'
 export * from '#billing/domain/events/subscription-reactivated-event.ts'
+export * from '#billing/domain/events/subscription-resumed-event.ts'
 export * from '#billing/domain/events/trial-started-event.ts'

@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common'
 
 import { BILLING_REPOSITORIES } from '@/billing/constants'
 import { DrizzleBillingDatabase } from '@/billing/database/drizzle/drizzle-billing-database'
+import { DrizzleSubscriptionChangeLock } from '@/billing/database/drizzle/drizzle-subscription-change-lock'
 import {
   DrizzleBillingAcceptancesRepository,
   DrizzleBillingCheckoutsRepository,
   DrizzleBillingProfilesRepository,
   DrizzleBillingProviderEventsRepository,
+  DrizzleSubscriptionCancellationsRepository,
   DrizzleSubscriptionsRepository,
   DrizzleTrialEligibilitiesRepository,
 } from '@/billing/database/drizzle/repositories'
@@ -21,6 +23,8 @@ import { BillingSeeder } from '@/billing/database/billing-seeder'
     DrizzleBillingCheckoutsRepository,
     DrizzleBillingProfilesRepository,
     DrizzleBillingProviderEventsRepository,
+    DrizzleSubscriptionCancellationsRepository,
+    DrizzleSubscriptionChangeLock,
     DrizzleSubscriptionsRepository,
     DrizzleTrialEligibilitiesRepository,
     BillingSeeder,
@@ -45,6 +49,14 @@ import { BillingSeeder } from '@/billing/database/billing-seeder'
       useExisting: DrizzleBillingProviderEventsRepository,
     },
     {
+      provide: BILLING_REPOSITORIES.subscriptionCancellations,
+      useExisting: DrizzleSubscriptionCancellationsRepository,
+    },
+    {
+      provide: BILLING_REPOSITORIES.subscriptionChangeLock,
+      useExisting: DrizzleSubscriptionChangeLock,
+    },
+    {
       provide: BILLING_REPOSITORIES.subscriptions,
       useExisting: DrizzleSubscriptionsRepository,
     },
@@ -59,6 +71,8 @@ import { BillingSeeder } from '@/billing/database/billing-seeder'
     BILLING_REPOSITORIES.checkouts,
     BILLING_REPOSITORIES.profiles,
     BILLING_REPOSITORIES.providerEvents,
+    BILLING_REPOSITORIES.subscriptionCancellations,
+    BILLING_REPOSITORIES.subscriptionChangeLock,
     BILLING_REPOSITORIES.subscriptions,
     BILLING_REPOSITORIES.trialEligibilities,
     BillingSeeder,

@@ -3,9 +3,10 @@ import type {
   SubscriptionCreate,
   SubscriptionUpdate,
 } from '@scoops/core/billing/domain/entities'
+import type { SubscriptionStatus } from '@scoops/core/billing/domain/structures'
 import { ConflictError } from '@scoops/core/shared/domain/errors'
 import type { SubscriptionsRepository } from '@scoops/core/billing/interfaces'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { Injectable } from '@nestjs/common'
 
 import { DrizzleRepository } from '@/shared/database/drizzle/drizzle-repository'
@@ -97,6 +98,7 @@ export class DrizzleSubscriptionsRepository
   async replace(
     establishmentId: string,
     changes: SubscriptionUpdate,
+    options?: { expectedStatus?: SubscriptionStatus },
   ): Promise<Subscription> {
     try {
       const [record] = await this.database
@@ -115,7 +117,14 @@ export class DrizzleSubscriptionsRepository
           paymentMethod: changes.paymentMethod,
           updatedAt: new Date(),
         })
-        .where(eq(subscriptionModel.establishmentId, establishmentId))
+        .where(
+          and(
+            eq(subscriptionModel.establishmentId, establishmentId),
+            options?.expectedStatus
+              ? eq(subscriptionModel.status, options.expectedStatus)
+              : undefined,
+          ),
+        )
         .returning()
 
       if (!record) throw new ConflictError('A assinatura não foi encontrada.')

@@ -3,6 +3,7 @@ import type { Subscription } from '#billing/domain/entities/subscription.ts'
 import type { BillingProviderEventReceivedEvent } from '#billing/domain/events/billing-provider-event-received-event.ts'
 import { AutomaticPixActivationStrategy } from '#billing/domain/strategies/automatic-pix-activation-strategy.ts'
 import { AutomaticPixAuthorizationStrategy } from '#billing/domain/strategies/automatic-pix-authorization-strategy.ts'
+import { BillingAccessStrategy } from '#billing/domain/strategies/billing-access-strategy.ts'
 import { BillingCheckoutSettlementStrategy } from '#billing/domain/strategies/billing-checkout-settlement-strategy.ts'
 import { BillingCheckoutStatus } from '#billing/domain/structures/billing-checkout-status.ts'
 import { BillingProviderEventType } from '#billing/domain/structures/billing-provider-event-type.ts'
@@ -31,6 +32,7 @@ export class ApplyBillingProviderEventUseCase implements UseCase<Request, void> 
   private readonly settlement = new BillingCheckoutSettlementStrategy()
   private readonly activation = new AutomaticPixActivationStrategy()
   private readonly authorization = new AutomaticPixAuthorizationStrategy()
+  private readonly billingAccess = new BillingAccessStrategy()
 
   constructor(
     private readonly database: BillingDatabase,
@@ -109,7 +111,7 @@ export class ApplyBillingProviderEventUseCase implements UseCase<Request, void> 
       subscriptionsRepository.findByEstablishmentId(establishmentId),
     )
 
-    if (!this.isActiveAutomaticPix(subscription, providerSubscriptionId)) return
+    if (!this.followsPixAuthorization(subscription, providerSubscriptionId)) return
 
     const paymentMethod =
       await this.billingProvider.findPaymentMethod(providerSubscriptionId)
@@ -121,14 +123,25 @@ export class ApplyBillingProviderEventUseCase implements UseCase<Request, void> 
     )
   }
 
-  private isActiveAutomaticPix(
+  private followsPixAuthorization(
     subscription: Subscription | undefined,
     providerSubscriptionId: string,
   ): boolean {
+    if (
+      subscription?.paymentMethod?.type !== PaymentMethodType.AutomaticPix ||
+      subscription.providerSubscriptionId !== providerSubscriptionId
+    ) {
+      return false
+    }
+
+    const { status } = this.billingAccess.execute({
+      subscription,
+      now: this.datetimeProvider.now(),
+    })
+
     return (
-      subscription?.status === SubscriptionStatus.Active &&
-      subscription.paymentMethod?.type === PaymentMethodType.AutomaticPix &&
-      subscription.providerSubscriptionId === providerSubscriptionId
+      status === SubscriptionStatus.Active ||
+      status === SubscriptionStatus.CancellationScheduled
     )
   }
 

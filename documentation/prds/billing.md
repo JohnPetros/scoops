@@ -388,7 +388,9 @@ PRQ-13 and PRQ-19
 - **Card:** renewal must automatically charge the tokenized card for
   Asaas.
 - **Pix:** the recurrence must use Automatic Pix with unique authorization from the
-  payer; Monthly manual Pix does not meet the confirmed rule.
+  payer; Monthly manual Pix does not meet the confirmed rule. The exception is a
+  subscription whose authorization was cancelled, revoked at the bank or expired
+  (PRQ-07, PRQ-08).
 - **First charge:** contracting during the test must immediately charge the
   monthly price of the selected plan: R$99.90 for `Scoops Completo` or R$199.90
   for `Scoops Fiscal`.
@@ -605,6 +607,10 @@ PRQ-13 and PRQ-18
 - **Reason:** can be optionally collected and should never prevent the action.
 - **Resumption:** `Keep subscription` before the end date must remove the
   scheduled cancellation without immediate charge.
+- **Automatic Pix:** cancelling the renewal also ends the payer's Automatic Pix
+  authorization, and resuming does not restore it. The confirmation must say so before
+  the Manager confirms. After resuming, monthly charges arrive by email as regular Pix
+  to be paid each month, and the subscription page must show the authorization as cancelled.
 - **Expiration:** at the end of the canceled cycle, change to `Blocked` and start
   90 day retention.
 - **Exclusion of the ice cream shop:** a customer-facing manual deletion action

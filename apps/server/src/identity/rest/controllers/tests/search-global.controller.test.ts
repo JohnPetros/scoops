@@ -248,7 +248,7 @@ describe('Search Global Controller [GET /global-search]', () => {
     ).toBe(false)
   })
 
-  it.each(['blocked', 'expired', 'pending'] as const)(
+  it.each(['blocked', 'expired', 'cancelled', 'pending'] as const)(
     'hides operational records but keeps users and pages for a %s shop',
     async (state) => {
       const subscriptions = fixture.get<SubscriptionsRepository>(
@@ -260,6 +260,12 @@ describe('Search Global Controller [GET /global-search]', () => {
       if (state === 'expired') {
         await subscriptions.replace(establishmentId, {
           trialEndsAt: new Date(Date.now() - 1),
+        })
+      }
+      if (state === 'cancelled') {
+        await subscriptions.replace(establishmentId, {
+          status: 'cancellation-scheduled',
+          cancellationScheduledAt: new Date(Date.now() - 1),
         })
       }
       if (state === 'pending') await subscriptions.removeAll()

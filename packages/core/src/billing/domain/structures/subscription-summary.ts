@@ -21,4 +21,10 @@ export type SubscriptionSummary = {
     readonly expiresAt: Date
     readonly url?: string
   }
+  readonly canCancel: boolean
+  readonly cancellation?: {
+    readonly requestedAt: Date
+    readonly requestedByName: string
+    readonly accessEndsAt: Date
+  }
 }

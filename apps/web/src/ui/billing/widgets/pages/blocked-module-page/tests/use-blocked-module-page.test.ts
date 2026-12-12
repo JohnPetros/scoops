@@ -80,6 +80,7 @@ describe('useBlockedModulePage', () => {
           trialStartedAt: new Date('2026-06-02T02:00:00.000Z'),
           trialEndsAt: new Date('2026-06-16T02:00:00.000Z'),
           trialUsedByEmail: false,
+          canCancel: false,
           ...overrides,
         },
       }),
@@ -146,6 +147,49 @@ describe('useBlockedModulePage', () => {
       'account',
     ])
     expect(navigateToPathMock).not.toHaveBeenCalled()
+  })
+
+  it('tells a Manager when a cancelled subscription ended, not the trial', async () => {
+    mockSummary({
+      cancellation: {
+        requestedAt: new Date('2026-07-02T15:00:00.000Z'),
+        requestedByName: 'Carlo Mendes',
+        accessEndsAt: new Date('2026-07-16T03:00:00.000Z'),
+      },
+    })
+    const { result } = renderBlockedModulePage('pdv')
+
+    await settle()
+
+    expect(result.current.view).toBe('manager')
+    expect(result.current.panel?.description).toBe(
+      'A assinatura da sua loja terminou em 15 de julho de 2026 após o cancelamento. Assine o Scoops Completo para voltar a usar Pedidos, Nova venda, Produtos, Canais de venda, Descontos e Dashboard. Seus dados continuam guardados.',
+    )
+    // The date follows the Asaas calendar, so the shop's timezone is not needed.
+    expect(getEstablishmentSettingsMock).not.toHaveBeenCalled()
+    await act(async () => result.current.handleRetry())
+    await settle()
+    expect(getEstablishmentSettingsMock).not.toHaveBeenCalled()
+  })
+
+  it('keeps the trial wording while a payment is pending after a cancellation', async () => {
+    mockSummary({
+      status: SubscriptionStatus.InitialPaymentPending,
+      cancellation: {
+        requestedAt: new Date('2026-07-02T15:00:00.000Z'),
+        requestedByName: 'Carlo Mendes',
+        accessEndsAt: new Date('2026-07-16T03:00:00.000Z'),
+      },
+    })
+    const { result } = renderBlockedModulePage('pdv')
+
+    await settle()
+
+    expect(result.current.view).toBe('manager')
+    expect(result.current.panel?.description).toMatch(/^O teste da sua loja terminou em /)
+    expect(result.current.panel?.description).not.toContain('cancelamento')
+    // The trial end is a dated sentence, so the shop's timezone is read.
+    expect(getEstablishmentSettingsMock).toHaveBeenCalled()
   })
 
   it('titles the page after the Dashboard when the analytics module is blocked', async () => {

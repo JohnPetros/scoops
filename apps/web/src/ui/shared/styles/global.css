@@ -248,14 +248,6 @@ body {
 }
 
 button,
-input,
-optgroup,
-select,
-textarea {
-  font: inherit;
-}
-
-button,
 [role="button"] {
   cursor: pointer;
 }

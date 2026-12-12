@@ -61,6 +61,7 @@ export class AsaasStubServer {
   private readonly hanging = new Set<ServerResponse>()
   private readonly counters = new Map<string, number>()
   private readonly subscriptionPayments = new Map<string, string>()
+  private readonly storedPayments = new Map<string, JsonObject>()
   private readonly defaultRoutes: readonly DefaultRoute[]
 
   private constructor(private readonly server: Server) {
@@ -123,6 +124,15 @@ export class AsaasStubServer {
     this.respond(route, { hang: true })
   }
 
+  // The change reaches the stored state, but the answer never arrives.
+  hangOnceAfterApplying(route: string): void {
+    this.respondOnce(route, (request) => {
+      this.defaultResponse(request)
+
+      return { hang: true }
+    })
+  }
+
   respondWithPayment(
     payment: JsonObject,
     options: PaymentReadBackOptions = {},
@@ -173,6 +183,17 @@ export class AsaasStubServer {
     }
   }
 
+  storePayment(overrides: JsonObject = {}): JsonObject {
+    const payment = this.payment(overrides)
+    this.storedPayments.set(String(payment.id), payment)
+
+    return payment
+  }
+
+  findStoredPayment(paymentId: string): JsonObject | undefined {
+    return this.storedPayments.get(paymentId)
+  }
+
   subscription(overrides: JsonObject = {}): JsonObject {
     return {
       object: 'subscription',
@@ -215,6 +236,7 @@ export class AsaasStubServer {
     this.scripts.clear()
     this.counters.clear()
     this.subscriptionPayments.clear()
+    this.storedPayments.clear()
     this.releaseHanging()
   }
 
@@ -427,13 +449,29 @@ export class AsaasStubServer {
         (request) => this.listSubscriptionPayments(request),
       ],
       [
+        'PUT /subscriptions/:id',
+        (request) => ({
+          body: this.subscription({
+            ...this.asObject(request.body),
+            id: request.params.id,
+          }),
+        }),
+      ],
+      [
         'DELETE /subscriptions/:id',
         (request) => ({ body: { deleted: true, id: request.params.id } }),
       ],
+      ['GET /payments', (request) => this.listStoredPayments(request)],
       [
         'GET /payments/:id',
-        (request) => ({ body: this.payment({ id: request.params.id }) }),
+        (request) => ({
+          body:
+            this.storedPayments.get(request.params.id) ??
+            this.payment({ id: request.params.id }),
+        }),
       ],
+      ['DELETE /payments/:id', (request) => this.removeStoredPayment(request)],
+      ['POST /payments/:id/restore', (request) => this.restoreStoredPayment(request)],
       [
         'PUT /payments/:id',
         (request) => ({
@@ -450,6 +488,47 @@ export class AsaasStubServer {
       route: this.compileRoute(key),
       responder,
     }))
+  }
+
+  private listStoredPayments({ query }: AsaasStubRequest): AsaasStubResponse {
+    return {
+      body: this.list(
+        [...this.storedPayments.values()].filter(
+          (payment) =>
+            payment.deleted !== true &&
+            (!query.subscription || payment.subscription === query.subscription) &&
+            (!query.status || payment.status === query.status),
+        ),
+      ),
+    }
+  }
+
+  private removeStoredPayment({ params }: AsaasStubRequest): AsaasStubResponse {
+    const payment = this.storedPayments.get(params.id)
+
+    if (!payment || payment.deleted === true)
+      return { status: 404, body: this.errorBody('not_found') }
+
+    this.storedPayments.set(params.id, { ...payment, deleted: true })
+
+    return { body: { deleted: true, id: params.id } }
+  }
+
+  private restoreStoredPayment({ params }: AsaasStubRequest): AsaasStubResponse {
+    const payment = this.storedPayments.get(params.id)
+
+    if (!payment) return { status: 404, body: this.errorBody('not_found') }
+
+    if (payment.deleted !== true)
+      return {
+        status: 400,
+        body: this.errorBody('invalid_action', 'A cobrança não está removida.'),
+      }
+
+    const restored = { ...payment, deleted: false }
+    this.storedPayments.set(params.id, restored)
+
+    return { body: restored }
   }
 
   private createCustomer(request: AsaasStubRequest): AsaasStubResponse {

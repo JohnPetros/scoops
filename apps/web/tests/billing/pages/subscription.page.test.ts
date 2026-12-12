@@ -12,8 +12,10 @@ import {
   automaticPixPaymentMethod,
   BILLING_PROFILE,
   type BillingModuleFixture,
+  CANCELLATION,
   CARD_PAYMENT_METHOD,
   openCheckoutAttempt,
+  PAID_PERIOD,
 } from '../../fixtures/billing-module-fixture'
 import { establishmentSettingsJson } from '../../fixtures/identity-data-fixtures'
 import type { IdentityModuleFixture } from '../../fixtures/identity-module-fixture'
@@ -45,8 +47,39 @@ const ACCEPTANCE_REQUIRED =
   'Aceite os Termos de Uso e a Política de Privacidade para continuar.'
 const PIX_AUTHORIZATION_HINT =
   'Autorize o Pix Automático no app do banco ao pagar a próxima mensalidade. Sem isso, ela chega como Pix comum.'
+const PIX_CANCELLED_HINT =
+  'As próximas mensalidades chegam por e-mail como Pix comum, para pagar a cada mês.'
+const PIX_CANCEL_WARNING =
+  'O Pix Automático também será cancelado e não volta, mesmo que você retome a assinatura depois.'
+const AUTO_RENEWAL = 'Renovação automática'
 const DETAILS_UNAVAILABLE = 'Não foi possível salvar agora. Tente novamente em instantes.'
 const DETAILS_REJECTED = 'O Asaas não aceitou esses dados. Confira e tente novamente.'
+
+const CANCELLATION_NOW = new Date('2026-07-02T13:00:00.000Z')
+const NEXT_CHARGE_HEADING = 'PRÓXIMA COBRANÇA 15 de julho de 2026'
+const ACCESS_END_HEADING = 'ACESSO ATÉ 15 de julho de 2026'
+const SCHEDULED_ANNOUNCEMENT =
+  'Cancelamento agendado. Seu acesso continua até 15 de julho de 2026.'
+const KEPT_ANNOUNCEMENT =
+  'Assinatura mantida. A renovação de 15 de julho de 2026 volta a valer.'
+const CANCEL_UNAVAILABLE =
+  'O Asaas não respondeu. Nada foi alterado. Tente novamente em instantes.'
+const CANCEL_NOT_ALLOWED = 'Esta assinatura não pode ser cancelada agora.'
+const CHANGE_IN_PROGRESS =
+  'Já existe uma alteração desta assinatura em andamento. Aguarde um instante e tente novamente.'
+const RESUME_UNAVAILABLE =
+  'O Asaas não respondeu. O cancelamento continua agendado. Tente novamente em instantes.'
+const ENDED_SUBSCRIPTION_TITLE = 'Sua assinatura terminou em 15 de julho de 2026'
+const REASON_LABEL = 'Por que está cancelando? (opcional)'
+const REASON_LABELS = [
+  'O preço não cabe no orçamento',
+  'Não estou usando o suficiente',
+  'Faltam recursos de que preciso',
+  'Tive problemas com o Scoops',
+  'Vou usar outro sistema',
+  'A sorveteria vai fechar ou pausar',
+  'Outro motivo',
+]
 
 type Viewport = { width: number; height: number }
 type SubscriptionFixtures = {
@@ -297,6 +330,61 @@ async function setUpManager(
   const { hasProfile = true } = options
   await signInManager(identityFixture)
   billingFixture.mockBillingProfile(hasProfile ? BILLING_PROFILE : null)
+}
+
+function cancelButton(page: Page) {
+  return main(page).getByRole('button', { name: 'Cancelar assinatura' })
+}
+
+function keepButton(page: Page) {
+  return main(page).getByRole('button', { name: 'Manter assinatura' })
+}
+
+function cancelDialog(page: Page) {
+  const root = page.getByRole('dialog', { name: 'Cancelar assinatura?' })
+
+  return {
+    root,
+    close: root.getByRole('button', { name: 'Fechar' }),
+    reason: root.getByRole('combobox', { name: REASON_LABEL }),
+    keep: root.getByRole('button', { name: 'Manter assinatura' }),
+    confirm: root.getByRole('button', { name: /Confirmar cancelamento|Cancelando/ }),
+  }
+}
+
+function heading(page: Page, name: string) {
+  return main(page).getByRole('heading', { name, exact: true })
+}
+
+function announcement(page: Page, text: string) {
+  return page.getByRole('status').filter({ hasText: text })
+}
+
+async function openEligibleSubscription(fixtures: SubscriptionFixtures) {
+  await setUpManager(fixtures)
+  await fixtures.billingFixture.mockActive(PAID_PERIOD)
+  await fixtures.page.goto(ROUTES.subscription)
+  await expect(heading(fixtures.page, NEXT_CHARGE_HEADING)).toBeVisible()
+}
+
+async function openScheduledCancellation(fixtures: SubscriptionFixtures) {
+  await setUpManager(fixtures)
+  await fixtures.billingFixture.mockScheduledCancellation()
+  await fixtures.page.goto(ROUTES.subscription)
+  await expect(heading(fixtures.page, ACCESS_END_HEADING)).toBeVisible()
+}
+
+async function openCancelDialog(page: Page) {
+  await cancelButton(page).click()
+  const dialog = cancelDialog(page)
+  await expect(dialog.root).toBeVisible()
+
+  return dialog
+}
+
+async function chooseReason(page: Page, label: string) {
+  await cancelDialog(page).reason.click()
+  await page.getByRole('option', { name: label, exact: true }).click()
 }
 
 test.describe('Subscription route', () => {
@@ -1775,6 +1863,7 @@ test.describe('Subscription route', () => {
         name: 'card',
         paymentMethod: CARD_PAYMENT_METHOD,
         nextCharge: 'R$ 99,90 no cartão •••• 4242',
+        renewal: AUTO_RENEWAL,
         title: 'Cartão de crédito •••• 4242',
         details: ['Válido até 08/29'],
       },
@@ -1782,6 +1871,7 @@ test.describe('Subscription route', () => {
         name: 'Automatic Pix with the authorization active',
         paymentMethod: automaticPixPaymentMethod(PaymentMethodStatus.Active),
         nextCharge: 'R$ 99,90 no Pix Automático',
+        renewal: AUTO_RENEWAL,
         title: 'Pix Automático',
         details: ['Débito mensal autorizado no app do banco.'],
       },
@@ -1789,15 +1879,17 @@ test.describe('Subscription route', () => {
         name: 'Automatic Pix with the authorization pending',
         paymentMethod: automaticPixPaymentMethod(PaymentMethodStatus.Pending),
         nextCharge: 'R$ 99,90 no Pix Automático',
+        renewal: AUTO_RENEWAL,
         title: 'Pix Automático – Autorização pendente',
         details: [PIX_AUTHORIZATION_HINT],
       },
       {
         name: 'Automatic Pix with the authorization cancelled',
         paymentMethod: automaticPixPaymentMethod(PaymentMethodStatus.Cancelled),
-        nextCharge: 'R$ 99,90 no Pix Automático',
+        nextCharge: 'R$ 99,90 no Pix, sem débito automático',
+        renewal: 'Pagamento por Pix a cada mês',
         title: 'Pix Automático – Autorização cancelada',
-        details: [PIX_AUTHORIZATION_HINT],
+        details: [PIX_CANCELLED_HINT],
       },
     ]
 
@@ -1826,7 +1918,11 @@ test.describe('Subscription route', () => {
           content.getByText('5 de julho de 2026', { exact: true }),
         ).toBeVisible()
         await expect(content.getByText(variant.nextCharge)).toBeVisible()
-        await expect(content.getByText('Renovação automática')).toBeVisible()
+        await expect(content.getByText(variant.renewal)).toBeVisible()
+        if (variant.renewal !== AUTO_RENEWAL) {
+          await expect(content.getByText(AUTO_RENEWAL)).toHaveCount(0)
+          await expect(content.getByText(/Autorize o Pix Automático/)).toHaveCount(0)
+        }
         const payment = content.getByRole('region', { name: 'Forma de pagamento' })
         await expect(payment.getByText(variant.title, { exact: true })).toBeVisible()
         for (const detail of variant.details) {
@@ -1837,15 +1933,14 @@ test.describe('Subscription route', () => {
           content.getByRole('region', { name: 'Dados de faturamento' }),
         ).toContainText('Sorveteria Gelato Ltda')
         await expect(
-          content.getByText(
-            /Alterar|Cancelar assinatura|Mudar para Fiscal|Histórico de cobranças/,
-          ),
+          content.getByText(/Alterar|Mudar para Fiscal|Histórico de cobranças/),
         ).toHaveCount(0)
         await expect(
           content.getByRole('button', {
-            name: /Alterar|Cancelar assinatura|Mudar para Fiscal|Assinar agora/,
+            name: /Alterar|Mudar para Fiscal|Assinar agora/,
           }),
         ).toHaveCount(0)
+        await expect(cancelButton(page)).toHaveCount(1)
       })
     }
 
@@ -1901,6 +1996,699 @@ test.describe('Subscription route', () => {
       await expect(page.getByRole('heading', { name: 'Produtos' })).toBeVisible()
       expect(await page.evaluate(() => Reflect.get(window, 'loadedOnce'))).toBe(true)
     })
+  })
+
+  test.describe('cancellation availability', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.clock.setFixedTime(CANCELLATION_NOW)
+    })
+
+    for (const { name, paymentMethod } of [
+      { name: 'card', paymentMethod: CARD_PAYMENT_METHOD },
+      { name: 'Automatic Pix', paymentMethod: automaticPixPaymentMethod() },
+    ]) {
+      test(`offers one cancel action for an eligible ${name} shop, placed by width`, async ({
+        page,
+        identityFixture,
+        billingFixture,
+      }) => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        await setUpManager({ page, identityFixture, billingFixture })
+        await billingFixture.mockActive({ ...PAID_PERIOD, paymentMethod })
+        await page.goto(ROUTES.subscription)
+        const content = main(page)
+        const payment = content.getByRole('region', { name: 'Forma de pagamento' })
+        const billingData = content.getByRole('region', { name: 'Dados de faturamento' })
+        await expect(billingData).toBeVisible()
+        await expect(cancelButton(page)).toHaveCount(1)
+
+        const panelAction = await box(cancelButton(page))
+        const renewal = await box(content.getByText('Renovação automática'))
+        expect(panelAction.y).toBeGreaterThanOrEqual(renewal.y + renewal.height)
+        expect(panelAction.y + panelAction.height).toBeLessThanOrEqual(
+          (await box(payment)).y,
+        )
+        expect(panelAction.x).toBeGreaterThan(renewal.x)
+
+        await page.setViewportSize(PHONE_VIEWPORT)
+
+        await expect(cancelButton(page)).toHaveCount(1)
+        const pageAction = await box(cancelButton(page))
+        const lastCard = await box(billingData)
+        expect(pageAction.y).toBeGreaterThanOrEqual(lastCard.y + lastCard.height)
+        expect(pageAction.height).toBeGreaterThanOrEqual(44)
+        expect(
+          Math.abs(
+            pageAction.x + pageAction.width / 2 - (lastCard.x + lastCard.width / 2),
+          ),
+        ).toBeLessThan(2)
+      })
+    }
+
+    for (const viewport of [{ width: 1440, height: 900 }, PHONE_VIEWPORT]) {
+      test(`offers no cancel action to ineligible shops at ${viewport.width} px`, async ({
+        page,
+        identityFixture,
+        billingFixture,
+      }) => {
+        await page.setViewportSize(viewport)
+        await setUpManager({ page, identityFixture, billingFixture })
+        const shops: [() => Promise<void>, string][] = [
+          [
+            () => billingFixture.mockActive({ ...PAID_PERIOD, canCancel: false }),
+            'Assinatura ativa',
+          ],
+          [
+            () => billingFixture.mockTrial({ trialEndsAt: '2026-07-10T13:00:00.000Z' }),
+            'Em teste até 10 de julho',
+          ],
+          [
+            () =>
+              billingFixture.mockInitialPaymentPending({
+                origin: 'trial',
+                trialEndsAt: '2026-07-10T13:00:00.000Z',
+                latestCheckout: OPEN_CARD_ATTEMPT,
+              }),
+            'Aguardando confirmação',
+          ],
+          [() => billingFixture.mockScheduledCancellation(), 'Cancelamento agendado'],
+          [() => billingFixture.mockBlockedAfterTrial(ENDED_TRIAL), 'Bloqueada'],
+          [() => billingFixture.mockBlockedAfterCancellation(), 'Bloqueada'],
+        ]
+
+        for (const [mockShop, pill] of shops) {
+          await mockShop()
+          await page.goto(ROUTES.subscription)
+          await expect(page.getByText(pill, { exact: true })).toBeVisible()
+          await expect(cancelButton(page)).toHaveCount(0)
+        }
+      })
+    }
+  })
+
+  test.describe('cancel dialog', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.clock.setFixedTime(CANCELLATION_NOW)
+    })
+
+    test('explains the effect and lists the optional reasons in order', async ({
+      page,
+      identityFixture,
+      billingFixture,
+    }) => {
+      await openEligibleSubscription({ page, identityFixture, billingFixture })
+
+      const dialog = await openCancelDialog(page)
+
+      for (const text of [
+        'Interrompa a renovação ao fim do período já pago.',
+        'Acesso até 15 de julho de 2026',
+        'Todos os recursos permanecem disponíveis',
+        'RENOVAÇÃO',
+        'Será cancelada',
+        'Cancelar não exclui a sorveteria. Após 15 de julho, o acesso será bloqueado e os dados permanecerão preservados por 90 dias. Não há reembolso proporcional.',
+      ]) {
+        await expect(dialog.root.getByText(text, { exact: true })).toBeVisible()
+      }
+      await expect(dialog.reason).toContainText('Selecione um motivo')
+      await expect(dialog.keep).toBeEnabled()
+      await expect(dialog.confirm).toHaveText('Confirmar cancelamento')
+      await expect(dialog.confirm).toBeEnabled()
+      await expect(dialog.close).toBeEnabled()
+
+      await dialog.reason.click()
+
+      await expect(page.getByRole('option')).toHaveText(REASON_LABELS)
+      await expect(page.getByRole('option', { selected: true })).toHaveCount(0)
+    })
+
+    for (const { name, paymentMethod, isWarned } of [
+      {
+        name: 'a pending Automatic Pix',
+        paymentMethod: automaticPixPaymentMethod(PaymentMethodStatus.Pending),
+        isWarned: true,
+      },
+      {
+        name: 'an active Automatic Pix',
+        paymentMethod: automaticPixPaymentMethod(PaymentMethodStatus.Active),
+        isWarned: true,
+      },
+      {
+        name: 'a cancelled Automatic Pix',
+        paymentMethod: automaticPixPaymentMethod(PaymentMethodStatus.Cancelled),
+        isWarned: false,
+      },
+      { name: 'a card', paymentMethod: CARD_PAYMENT_METHOD, isWarned: false },
+    ]) {
+      test(`warns about losing the Pix authorization only when due: ${name}`, async ({
+        page,
+        identityFixture,
+        billingFixture,
+      }) => {
+        await setUpManager({ page, identityFixture, billingFixture })
+        await billingFixture.mockActive({ ...PAID_PERIOD, paymentMethod })
+        await page.goto(ROUTES.subscription)
+        await expect(heading(page, NEXT_CHARGE_HEADING)).toBeVisible()
+
+        const dialog = await openCancelDialog(page)
+
+        await expect(
+          dialog.root.getByText(/Cancelar não exclui a sorveteria/),
+        ).toBeVisible()
+        await expect(
+          dialog.root.getByText(PIX_CANCEL_WARNING, { exact: true }),
+        ).toHaveCount(isWarned ? 1 : 0)
+      })
+    }
+
+    for (const viewport of [{ width: 1440, height: 900 }, PHONE_VIEWPORT]) {
+      test(`cycles the focus and dismisses without a request at ${viewport.width} px`, async ({
+        page,
+        identityFixture,
+        billingFixture,
+      }) => {
+        await page.setViewportSize(viewport)
+        await openEligibleSubscription({ page, identityFixture, billingFixture })
+        const dialog = await openCancelDialog(page)
+        const controls = [dialog.close, dialog.reason, dialog.keep, dialog.confirm]
+
+        await dialog.close.focus()
+        for (const control of controls.slice(1)) {
+          await page.keyboard.press('Tab')
+          await expect(control).toBeFocused()
+        }
+        await page.keyboard.press('Tab')
+        await expect(dialog.close).toBeFocused()
+        await page.keyboard.press('Shift+Tab')
+        await expect(dialog.confirm).toBeFocused()
+
+        await page.keyboard.press('Escape')
+        await expect(dialog.root).toHaveCount(0)
+        await expect(cancelButton(page)).toBeFocused()
+
+        for (const closer of ['close', 'keep'] as const) {
+          const reopened = await openCancelDialog(page)
+          await reopened[closer].click()
+          await expect(reopened.root).toHaveCount(0)
+          await expect(cancelButton(page)).toBeFocused()
+        }
+        expect(billingFixture.cancelRequests).toHaveLength(0)
+      })
+    }
+
+    test('locks while cancelling, then shows the scheduled view with focus and announcement', async ({
+      page,
+      identityFixture,
+      billingFixture,
+    }) => {
+      await openEligibleSubscription({ page, identityFixture, billingFixture })
+      const gate = billingFixture.mockCancelSubscription(undefined, { isHeld: true })
+      const dialog = await openCancelDialog(page)
+      await chooseReason(page, 'Vou usar outro sistema')
+
+      await dialog.confirm.click()
+
+      await expect(dialog.confirm).toHaveText('Cancelando…')
+      await expect(dialog.confirm).toBeDisabled()
+      await expect(dialog.keep).toBeDisabled()
+      await expect(dialog.close).toBeDisabled()
+      await expectStillOpenAfterEscape(page, dialog.root)
+      expect(billingFixture.cancelRequests).toHaveLength(1)
+      const [request] = billingFixture.cancelRequests
+      expect(request?.method).toBe('POST')
+      expect(request?.url.pathname).toBe('/subscriptions/cancellation')
+      expect(request?.body).toEqual({ reason: 'other-system' })
+
+      gate.release()
+
+      await expect(dialog.root).toHaveCount(0)
+      await expect(page.getByText('Cancelamento agendado', { exact: true })).toBeVisible()
+      await expect(heading(page, ACCESS_END_HEADING)).toBeFocused()
+      await expect(announcement(page, SCHEDULED_ANNOUNCEMENT)).toHaveText(
+        SCHEDULED_ANNOUNCEMENT,
+      )
+      await expect(cancelButton(page)).toHaveCount(0)
+      await page.keyboard.press('Tab')
+      await expect(keepButton(page)).toBeFocused()
+      expect(billingFixture.cancelRequests).toHaveLength(1)
+    })
+
+    test('cancels without a reason', async ({
+      page,
+      identityFixture,
+      billingFixture,
+    }) => {
+      await openEligibleSubscription({ page, identityFixture, billingFixture })
+      const dialog = await openCancelDialog(page)
+
+      await dialog.confirm.click()
+
+      await expect(heading(page, ACCESS_END_HEADING)).toBeFocused()
+      expect(billingFixture.cancelRequests.map((request) => request.body)).toEqual([{}])
+    })
+
+    test('keeps the values when Asaas does not answer and succeeds on a retry', async ({
+      page,
+      identityFixture,
+      billingFixture,
+    }) => {
+      await openEligibleSubscription({ page, identityFixture, billingFixture })
+      billingFixture.mockCancelSubscription({ status: 503, message: 'Asaas fora.' })
+      const dialog = await openCancelDialog(page)
+      await chooseReason(page, 'Outro motivo')
+      const summaryReadsBefore = billingFixture.summaryRequests.length
+
+      await dialog.confirm.click()
+
+      const alert = dialog.root.getByRole('alert')
+      await expect(alert).toHaveText(CANCEL_UNAVAILABLE)
+      await expect
+        .poll(() => billingFixture.summaryRequests.length)
+        .toBeGreaterThan(summaryReadsBefore)
+      expect((await box(alert)).y).toBeLessThan((await box(dialog.keep)).y)
+      await expect(dialog.reason).toContainText('Outro motivo')
+      await expect(dialog.confirm).toHaveText('Confirmar cancelamento')
+      await expect(dialog.confirm).toBeEnabled()
+      await expect(dialog.keep).toBeEnabled()
+      await expect(dialog.close).toBeEnabled()
+
+      billingFixture.mockCancelSubscription()
+      await dialog.confirm.click()
+
+      await expect(heading(page, ACCESS_END_HEADING)).toBeFocused()
+      expect(billingFixture.cancelRequests.map((request) => request.body)).toEqual([
+        { reason: 'other' },
+        { reason: 'other' },
+      ])
+    })
+
+    test('shows a committed cancellation when its answer is lost', async ({
+      page,
+      identityFixture,
+      billingFixture,
+    }) => {
+      await openEligibleSubscription({ page, identityFixture, billingFixture })
+      const gate = billingFixture.mockCancelSubscription(
+        { status: 503, message: 'Asaas fora.' },
+        { isHeld: true },
+      )
+      const dialog = await openCancelDialog(page)
+      await dialog.confirm.click()
+      await expect(dialog.confirm).toHaveText('Cancelando…')
+      await billingFixture.mockScheduledCancellation()
+
+      gate.release()
+
+      await expect(heading(page, ACCESS_END_HEADING)).toBeVisible()
+      await expect(dialog.root).toHaveCount(0)
+      await expect(page.getByText(CANCEL_UNAVAILABLE)).toHaveCount(0)
+      // Nothing from the dialog is left over the page.
+      await keepButton(page).click({ trial: true })
+      expect(billingFixture.cancelRequests).toHaveLength(1)
+    })
+
+    test('reads the summary again after a conflict and returns focus to the action', async ({
+      page,
+      identityFixture,
+      billingFixture,
+    }) => {
+      await openEligibleSubscription({ page, identityFixture, billingFixture })
+      billingFixture.mockCancelSubscription({ status: 409, message: CANCEL_NOT_ALLOWED })
+      const dialog = await openCancelDialog(page)
+      const readsBefore = billingFixture.summaryRequests.length
+
+      await dialog.confirm.click()
+
+      await expect(dialog.root.getByRole('alert')).toHaveText(CANCEL_NOT_ALLOWED)
+      await expect
+        .poll(() => billingFixture.summaryRequests.length)
+        .toBeGreaterThan(readsBefore)
+      await page.keyboard.press('Escape')
+      await expect(dialog.root).toHaveCount(0)
+      await expect(cancelButton(page)).toBeFocused()
+    })
+
+    test('keeps the dialog usable while another change is still running', async ({
+      page,
+      identityFixture,
+      billingFixture,
+    }) => {
+      await openEligibleSubscription({ page, identityFixture, billingFixture })
+      billingFixture.mockCancelSubscription({ status: 409, message: CHANGE_IN_PROGRESS })
+      const dialog = await openCancelDialog(page)
+      const readsBefore = billingFixture.summaryRequests.length
+
+      await dialog.confirm.click()
+
+      await expect(dialog.root.getByRole('alert')).toHaveText(CHANGE_IN_PROGRESS)
+      await expect(dialog.confirm).toBeEnabled()
+      await expect
+        .poll(() => billingFixture.summaryRequests.length)
+        .toBeGreaterThan(readsBefore)
+    })
+
+    test('focuses the next charge when the conflict removed the cancel action', async ({
+      page,
+      identityFixture,
+      billingFixture,
+    }) => {
+      await openEligibleSubscription({ page, identityFixture, billingFixture })
+      const gate = billingFixture.mockCancelSubscription(
+        { status: 409, message: CANCEL_NOT_ALLOWED },
+        { isHeld: true },
+      )
+      const dialog = await openCancelDialog(page)
+      await dialog.confirm.click()
+      await expect(dialog.confirm).toHaveText('Cancelando…')
+      await billingFixture.mockActive({ ...PAID_PERIOD, canCancel: false })
+
+      gate.release()
+
+      await expect(dialog.root.getByRole('alert')).toHaveText(CANCEL_NOT_ALLOWED)
+      await expect(
+        page.getByRole('button', { name: 'Cancelar assinatura', includeHidden: true }),
+      ).toHaveCount(0)
+      await dialog.keep.click()
+      await expect(dialog.root).toHaveCount(0)
+      await expect(heading(page, NEXT_CHARGE_HEADING)).toBeFocused()
+    })
+  })
+
+  test.describe('scheduled cancellation', () => {
+    const DESKTOP_RESUME_NOTE =
+      'Ao manter a assinatura, a renovação de 15 de julho volta a valer no cartão •••• 4242. Nada é cobrado agora.'
+    const MOBILE_RESUME_NOTE =
+      'A renovação de 15 de julho volta a valer. Nada é cobrado agora.'
+
+    test.beforeEach(async ({ page }) => {
+      await page.clock.setFixedTime(CANCELLATION_NOW)
+    })
+
+    for (const viewport of [{ width: 1440, height: 900 }, PHONE_VIEWPORT]) {
+      test(`shows what stays and what ends at ${viewport.width} px`, async ({
+        page,
+        identityFixture,
+        billingFixture,
+      }) => {
+        const isNarrow = viewport.width < 640
+        await page.setViewportSize(viewport)
+        await openScheduledCancellation({ page, identityFixture, billingFixture })
+        const content = main(page)
+
+        await expect(
+          page.getByText('Cancelamento agendado', { exact: true }),
+        ).toBeVisible()
+        for (const text of [
+          'Renovação cancelada em 2 de julho por Carlo · sem reembolso proporcional',
+          'Pago em 15 jun',
+          'Acesso até 15 jul · não renova',
+          'Nenhuma nova cobrança será feita. Depois dessa data, os módulos operacionais serão bloqueados.',
+        ]) {
+          await expect(content.getByText(text, { exact: true })).toBeVisible()
+        }
+        await expect(
+          content.getByRole('progressbar', { name: 'Progresso do período' }),
+        ).toBeVisible()
+        await expect(content.getByText(/usuários, produtos, pedidos/)).toBeVisible({
+          visible: !isNarrow,
+        })
+        await expect(content.getByText(DESKTOP_RESUME_NOTE, { exact: true })).toBeVisible(
+          { visible: !isNarrow },
+        )
+        await expect(content.getByText(MOBILE_RESUME_NOTE, { exact: true })).toBeVisible({
+          visible: isNarrow,
+        })
+
+        const payment = content.getByRole('region', { name: 'Forma de pagamento' })
+        await expect(
+          payment.getByText('Cartão de crédito •••• 4242', { exact: true }),
+        ).toBeVisible()
+        await expect(
+          payment.getByText('Válido até 08/29 · sem cobranças agendadas', {
+            exact: true,
+          }),
+        ).toBeVisible({ visible: !isNarrow })
+        await expect(
+          payment.getByText('Sem cobranças agendadas', { exact: true }),
+        ).toBeVisible({ visible: isNarrow })
+        await expect(
+          content.getByRole('region', { name: 'Dados de faturamento' }),
+        ).toContainText('Sorveteria Gelato Ltda')
+
+        const consequence = content.getByRole('region', {
+          name: 'O que acontece em 15 de julho',
+        })
+        await expect(consequence.getByRole('heading', { level: 2 })).toHaveText(
+          'O que acontece em 15 de julho',
+        )
+        await expect(consequence).toContainText(
+          'Pedidos, Nova venda, Produtos, Canais de venda, Descontos e Dashboard ficam bloqueados. Assinatura e Minha conta continuam disponíveis, e todos os dados da loja ficam guardados. Você pode assinar de novo a qualquer momento.',
+        )
+
+        await expect(
+          content.getByRole('button', {
+            name: /Alterar|Editar|Cancelar assinatura|Mudar para Fiscal|Assinar agora/,
+          }),
+        ).toHaveCount(0)
+        await expect(keepButton(page)).toBeEnabled()
+        if (isNarrow) {
+          const keep = await box(keepButton(page))
+          expect(keep.height).toBeGreaterThanOrEqual(44)
+          expect(keep.width).toBeGreaterThanOrEqual(viewport.width - 80)
+          expect(
+            (await box(content.getByText(MOBILE_RESUME_NOTE, { exact: true }))).y,
+          ).toBeGreaterThanOrEqual(keep.y + keep.height)
+        }
+        await expectNoHorizontalScroll(page)
+      })
+    }
+
+    for (const { name, status, title, chargeMethod } of [
+      {
+        name: 'a cancelled authorization',
+        status: PaymentMethodStatus.Cancelled,
+        title: 'Pix Automático – Autorização cancelada',
+        chargeMethod: 'no Pix, sem débito automático',
+      },
+      {
+        name: 'an active authorization',
+        status: PaymentMethodStatus.Active,
+        title: 'Pix Automático',
+        chargeMethod: 'no Pix Automático',
+      },
+    ]) {
+      test(`names the charge method of a Pix shop with ${name}`, async ({
+        page,
+        identityFixture,
+        billingFixture,
+      }) => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        await setUpManager({ page, identityFixture, billingFixture })
+        await billingFixture.mockScheduledCancellation({
+          paymentMethod: automaticPixPaymentMethod(status),
+        })
+        await page.goto(ROUTES.subscription)
+        const content = main(page)
+
+        await expect(
+          content.getByText(
+            `Ao manter a assinatura, a renovação de 15 de julho volta a valer ${chargeMethod}. Nada é cobrado agora.`,
+            { exact: true },
+          ),
+        ).toBeVisible()
+        const payment = content.getByRole('region', { name: 'Forma de pagamento' })
+        await expect(payment.getByText(title, { exact: true })).toBeVisible()
+        await expect(payment.getByText('Sem cobranças agendadas')).toBeVisible()
+        await expect(payment.getByText(/Pix comum/)).toHaveCount(0)
+
+        await page.setViewportSize(PHONE_VIEWPORT)
+
+        await expect(
+          content.getByText(
+            `A renovação de 15 de julho volta a valer ${chargeMethod}. Nada é cobrado agora.`,
+            { exact: true },
+          ),
+        ).toBeVisible()
+        await expectNoHorizontalScroll(page)
+      })
+    }
+
+    test('keeps the subscription once and moves focus to the next charge', async ({
+      page,
+      identityFixture,
+      billingFixture,
+    }) => {
+      await openScheduledCancellation({ page, identityFixture, billingFixture })
+      const gate = billingFixture.mockResumeSubscription(undefined, { isHeld: true })
+
+      await keepButton(page).focus()
+      await page.keyboard.press('Enter')
+
+      const pending = main(page).getByRole('button', { name: 'Mantendo…' })
+      await expect(pending).toHaveAttribute('aria-disabled', 'true')
+      await expect(pending).toBeFocused()
+      await page.keyboard.press('Enter')
+
+      gate.release()
+
+      await expect(heading(page, NEXT_CHARGE_HEADING)).toBeFocused()
+      await expect(page.getByText('Assinatura ativa', { exact: true })).toBeVisible()
+      await expect(announcement(page, KEPT_ANNOUNCEMENT)).toHaveText(KEPT_ANNOUNCEMENT)
+      await expect(cancelButton(page)).toHaveCount(1)
+      expect(billingFixture.resumeRequests).toHaveLength(1)
+      const [request] = billingFixture.resumeRequests
+      expect(request?.method).toBe('DELETE')
+      expect(request?.url.pathname).toBe('/subscriptions/cancellation')
+      expect(request?.body).toBeUndefined()
+    })
+
+    test('explains that Asaas did not answer and allows another try', async ({
+      page,
+      identityFixture,
+      billingFixture,
+    }) => {
+      await openScheduledCancellation({ page, identityFixture, billingFixture })
+      billingFixture.mockResumeSubscription({ status: 503, message: 'Asaas fora.' })
+      const summaryReadsBefore = billingFixture.summaryRequests.length
+
+      await keepButton(page).click()
+
+      await expect(main(page).getByRole('alert')).toHaveText(RESUME_UNAVAILABLE)
+      await expect
+        .poll(() => billingFixture.summaryRequests.length)
+        .toBeGreaterThan(summaryReadsBefore)
+      await expect(keepButton(page)).toBeEnabled()
+      await expect(keepButton(page)).toBeFocused()
+      await expect(heading(page, ACCESS_END_HEADING)).toBeVisible()
+
+      billingFixture.mockResumeSubscription()
+      await keepButton(page).click()
+
+      await expect(heading(page, NEXT_CHARGE_HEADING)).toBeFocused()
+      await expect(main(page).getByRole('alert')).toHaveCount(0)
+      expect(billingFixture.resumeRequests).toHaveLength(2)
+    })
+
+    test('explains that another change is still running', async ({
+      page,
+      identityFixture,
+      billingFixture,
+    }) => {
+      await openScheduledCancellation({ page, identityFixture, billingFixture })
+      billingFixture.mockResumeSubscription({ status: 409, message: CHANGE_IN_PROGRESS })
+      const readsBefore = billingFixture.summaryRequests.length
+
+      await keepButton(page).click()
+
+      await expect(main(page).getByRole('alert')).toHaveText(CHANGE_IN_PROGRESS)
+      await expect(keepButton(page)).toBeEnabled()
+      await expect(keepButton(page)).toBeFocused()
+      await expect
+        .poll(() => billingFixture.summaryRequests.length)
+        .toBeGreaterThan(readsBefore)
+    })
+
+    test('shows a kept subscription when its answer is lost', async ({
+      page,
+      identityFixture,
+      billingFixture,
+    }) => {
+      await openScheduledCancellation({ page, identityFixture, billingFixture })
+      const gate = billingFixture.mockResumeSubscription(
+        { status: 503, message: 'Asaas fora.' },
+        { isHeld: true },
+      )
+      await keepButton(page).click()
+      await expect(main(page).getByRole('button', { name: 'Mantendo…' })).toBeVisible()
+      await billingFixture.mockActive(PAID_PERIOD)
+
+      gate.release()
+
+      await expect(heading(page, NEXT_CHARGE_HEADING)).toBeVisible()
+      await expect(page.getByText(RESUME_UNAVAILABLE)).toHaveCount(0)
+      await expect(cancelButton(page)).toHaveCount(1)
+      expect(billingFixture.resumeRequests).toHaveLength(1)
+    })
+
+    test('reads the summary again after a conflict and shows the block', async ({
+      page,
+      identityFixture,
+      billingFixture,
+    }) => {
+      await openScheduledCancellation({ page, identityFixture, billingFixture })
+      const gate = billingFixture.mockResumeSubscription(
+        { status: 409, message: 'Esta assinatura não pode ser mantida agora.' },
+        { isHeld: true },
+      )
+      await keepButton(page).click()
+      await expect(main(page).getByRole('button', { name: 'Mantendo…' })).toBeVisible()
+      await billingFixture.mockBlockedAfterCancellation()
+      const readsBefore = billingFixture.summaryRequests.length
+
+      gate.release()
+
+      await expect(main(page).getByRole('alert')).toContainText(ENDED_SUBSCRIPTION_TITLE)
+      await expect(page.getByText('Bloqueada', { exact: true })).toBeVisible()
+      await expect(keepButton(page)).toHaveCount(0)
+      await expect(subscribeButton(page)).toBeFocused()
+      expect(billingFixture.summaryRequests.length).toBeGreaterThan(readsBefore)
+      expect(billingFixture.resumeRequests).toHaveLength(1)
+    })
+
+    test('says the subscription ended on the last day of access once blocked', async ({
+      page,
+      identityFixture,
+      billingFixture,
+    }) => {
+      await page.clock.setFixedTime(new Date(CANCELLATION.accessEndsAt))
+      await setUpManager({ page, identityFixture, billingFixture })
+      await billingFixture.mockBlockedAfterCancellation()
+
+      await page.goto(ROUTES.subscription)
+
+      const alert = main(page).getByRole('alert')
+      await expect(alert).toContainText(ENDED_SUBSCRIPTION_TITLE)
+      await expect(alert).toContainText(
+        'Pedidos, Nova venda, Produtos, Canais de venda, Descontos e Dashboard estão bloqueados. Seus dados continuam guardados.',
+      )
+      await expect(alert).not.toContainText('O teste terminou')
+      await expect(subscribeButton(page)).toBeVisible()
+    })
+
+    for (const { name, patch } of [
+      {
+        name: 'an invalid access end',
+        patch: { cancellation: { ...CANCELLATION, accessEndsAt: '15 de julho' } },
+      },
+      {
+        name: 'an empty requester name',
+        patch: { cancellation: { ...CANCELLATION, requestedByName: '' } },
+      },
+      { name: 'no cancel flag', patch: { canCancel: undefined } },
+    ]) {
+      test(`rejects a summary with ${name} and recovers on retry`, async ({
+        page,
+        identityFixture,
+        billingFixture,
+      }) => {
+        await setUpManager({ page, identityFixture, billingFixture })
+        await billingFixture.mockScheduledCancellation()
+        billingFixture.mockSummaryPatch(patch)
+        await page.goto(ROUTES.subscription)
+
+        await expect(
+          main(page).getByText(
+            'Não foi possível carregar a assinatura. Tente novamente.',
+          ),
+        ).toBeVisible()
+        await expect(keepButton(page)).toHaveCount(0)
+
+        billingFixture.mockSummaryPatch({})
+        await main(page).getByRole('button', { name: 'Tentar novamente' }).click()
+
+        await expect(heading(page, ACCESS_END_HEADING)).toBeVisible()
+      })
+    }
   })
 
   test.describe('responsive layout and keyboard', () => {
@@ -2303,6 +3091,84 @@ test.describe('Subscription route', () => {
         await expect(subscribeButton(page)).toBeVisible()
       }
     })
+
+    async function tabTo(page: Page, target: Locator) {
+      for (let press = 0; press < 40; press += 1) {
+        await page.keyboard.press('Tab')
+        if (await target.evaluate((element) => element === document.activeElement)) break
+      }
+      await expect(target).toBeFocused()
+      await expectFocusRing(target)
+    }
+
+    for (const viewport of [
+      { width: 320, height: 700 },
+      PHONE_VIEWPORT,
+      DESKTOP_VIEWPORT,
+    ]) {
+      test(`cancels and keeps the subscription by keyboard at ${viewport.width} x ${viewport.height}`, async ({
+        page,
+        identityFixture,
+        billingFixture,
+      }) => {
+        await page.clock.setFixedTime(CANCELLATION_NOW)
+        await page.setViewportSize(viewport)
+        await openEligibleSubscription({ page, identityFixture, billingFixture })
+        await expectNoHorizontalScroll(page)
+        billingFixture.mockCancelSubscription({ status: 503, message: 'Asaas fora.' })
+
+        await tabTo(page, cancelButton(page))
+        await page.keyboard.press('Enter')
+
+        const dialog = cancelDialog(page)
+        await expect(dialog.root).toBeVisible()
+        await expectDialogPlacement(dialog.root, viewport)
+        await expectNoHorizontalScroll(page)
+        await tabTo(page, dialog.close)
+        await tabTo(page, dialog.reason)
+        await page.keyboard.press('Enter')
+        await expect(page.getByRole('option', { name: REASON_LABELS[0] })).toBeFocused()
+        await page.keyboard.press('ArrowDown')
+        await expect(page.getByRole('option', { name: REASON_LABELS[1] })).toBeFocused()
+        await page.keyboard.press('Enter')
+        await expect(dialog.reason).toContainText('Não estou usando o suficiente')
+        await expect(dialog.reason).toBeFocused()
+        await tabTo(page, dialog.keep)
+        await tabTo(page, dialog.confirm)
+        await page.keyboard.press('Enter')
+
+        await expect(dialog.root.getByRole('alert')).toHaveText(CANCEL_UNAVAILABLE)
+        for (const part of [
+          dialog.root.getByRole('heading', { name: 'Cancelar assinatura?' }),
+          dialog.root.getByRole('alert'),
+          dialog.close,
+          dialog.keep,
+          dialog.confirm,
+        ]) {
+          await expect(part).toBeInViewport({ ratio: 1 })
+        }
+        await expectNoHorizontalScroll(page)
+        billingFixture.mockCancelSubscription()
+        await expect(dialog.confirm).toBeFocused()
+        await page.keyboard.press('Enter')
+
+        await expect(heading(page, ACCESS_END_HEADING)).toBeFocused()
+        await expectNoHorizontalScroll(page)
+        await page.keyboard.press('Tab')
+        await expect(keepButton(page)).toBeFocused()
+        await expectFocusRing(keepButton(page))
+        await page.keyboard.press('Enter')
+
+        await expect(heading(page, NEXT_CHARGE_HEADING)).toBeFocused()
+        await expect(announcement(page, KEPT_ANNOUNCEMENT)).toHaveText(KEPT_ANNOUNCEMENT)
+        await expectNoHorizontalScroll(page)
+        expect(billingFixture.cancelRequests.map((request) => request.body)).toEqual([
+          { reason: 'low-usage' },
+          { reason: 'low-usage' },
+        ])
+        expect(billingFixture.resumeRequests).toHaveLength(1)
+      })
+    }
   })
 
   test.describe('visual review regressions', () => {

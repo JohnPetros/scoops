@@ -11,7 +11,8 @@ export type BillingDataCardProps = {
   variant: 'summary' | 'page'
   editAppearance?: 'link' | 'outline'
   isEditDisabled?: boolean
-  onEdit: () => void
+  // The card offers no edit without it.
+  onEdit?: () => void
 }
 
 export const BillingDataCard = ({
@@ -22,13 +23,13 @@ export const BillingDataCard = ({
   variant,
 }: BillingDataCardProps) => {
   const isSummary = variant === 'summary'
-  const editButton = (
+  const editButton = onEdit ? (
     <BillingDataEditButton
       appearance={isSummary ? 'link' : editAppearance}
       isDisabled={isEditDisabled}
       onEdit={onEdit}
     />
-  )
+  ) : null
 
   return (
     <section

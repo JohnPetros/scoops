@@ -5,10 +5,12 @@ import { BillingDatabaseModule } from '@/billing/database/billing-database.modul
 import { BillingMessagingModule } from '@/billing/messaging/billing-messaging.module'
 import { BillingProvisionModule } from '@/billing/provision/billing-provision.module'
 import {
+  CancelSubscriptionController,
   GetBillingAccessController,
   GetBillingProfileController,
   GetCurrentSubscriptionController,
   ReceiveAsaasWebhookController,
+  ResumeSubscriptionController,
   SaveBillingProfileController,
   StartBillingCheckoutController,
 } from '@/billing/rest/controllers'
@@ -23,10 +25,12 @@ import { ProvisionModule } from '@/shared/provision/provision.module'
     ProvisionModule,
   ],
   controllers: [
+    CancelSubscriptionController,
     GetBillingAccessController,
     GetBillingProfileController,
     GetCurrentSubscriptionController,
     ReceiveAsaasWebhookController,
+    ResumeSubscriptionController,
     SaveBillingProfileController,
     StartBillingCheckoutController,
   ],

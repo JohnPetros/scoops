@@ -690,6 +690,16 @@ docker compose ps
 docker compose logs -f
 ```
 
+The default command does not start MinIO or its initialization container. They belong to
+the `storage` Compose profile; start them only when needed:
+
+```bash
+docker compose --profile storage up -d
+```
+
+As of 2026-12-10, `quay.io` refuses anonymous pulls of both MinIO images, so the `storage`
+profile fails on a machine that does not already have them.
+
 Stop containers without deleting named data volumes:
 
 ```bash
@@ -710,6 +720,42 @@ Default local endpoints are:
 | Inngest UI/API | `http://localhost:8298` |
 
 Ports and local credentials can be overridden in the root `.env`.
+
+## Public tunnel with cloudflared
+
+`cloudflared` gives the local server a temporary public HTTPS address. Use it when an
+outside service must call your machine, such as the Asaas Sandbox webhooks during a local
+checkout. Automated tests do not need it, and neither does cancelling or resuming a
+subscription.
+
+Install it on Debian or Ubuntu (amd64), including WSL. Builds for other systems are on the
+[releases page](https://github.com/cloudflare/cloudflared/releases).
+
+```bash
+curl -L -o /tmp/cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+sudo dpkg -i /tmp/cloudflared.deb
+cloudflared --version
+```
+
+Open a quick tunnel to the server, which needs no Cloudflare account. Replace `4444` if
+you changed `SCOOPS_SERVER_APP_PORT`.
+
+```bash
+cloudflared tunnel --url http://localhost:4444
+```
+
+The command prints a `https://<random-name>.trycloudflare.com` address. For Asaas, set the
+Sandbox webhook to that address followed by `/billing/webhooks/asaas`, use the value of
+`ASAAS_WEBHOOK_TOKEN` as its authentication token, and subscribe the events that
+`apps/server/src/billing/provision/asaas-billing-provider.ts` maps. The callback domain and
+`localhost` restrictions are in
+[Billing provider](infrastructure.md#billing-provider).
+
+- The address changes on every start, so update the webhook each time.
+- A 502 answer means the tunnel works but nothing is listening on that port.
+- While the tunnel is open, anyone with the address can reach the local server, including
+  the seed accounts and their known passwords. Do not share it, never open it over a
+  database with real data, and stop it with `Ctrl+C` when you finish.
 
 ## Helper scripts
 

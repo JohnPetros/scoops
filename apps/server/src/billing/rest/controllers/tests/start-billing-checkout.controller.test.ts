@@ -25,6 +25,7 @@ import { eventModel } from '@/shared/database/drizzle/models/event-model'
 import { EnvProvider } from '@/shared/provision/env/env-provider'
 
 const NOW = new Date('2026-06-05T13:00:00.000Z')
+const CANCELLED_CYCLE_END = new Date('2026-07-16T03:00:00.000Z')
 const HOUR_IN_MILLISECONDS = 60 * 60 * 1000
 const DAY_IN_MILLISECONDS = 24 * HOUR_IN_MILLISECONDS
 const TRIAL_STARTED_AT = new Date(NOW.getTime() - 4 * DAY_IN_MILLISECONDS)
@@ -124,6 +125,15 @@ describe('Start Billing Checkout Controller [POST /subscriptions/checkout]', () 
       trialStartedAt: new Date(NOW.getTime() - 30 * DAY_IN_MILLISECONDS),
       trialEndsAt: new Date(NOW.getTime() - 16 * DAY_IN_MILLISECONDS),
       providerCustomerId,
+    })
+  }
+
+  async function seedCancelledShop() {
+    await seedProfile()
+
+    return fixture.seedActiveSubscription({
+      status: SubscriptionStatus.CancellationScheduled,
+      cancellationScheduledAt: CANCELLED_CYCLE_END,
     })
   }
 
@@ -443,10 +453,42 @@ describe('Start Billing Checkout Controller [POST /subscriptions/checkout]', () 
 
       expect(response.status).toBe(201)
       expect(response.status).not.toBe(402)
+      expect((await findOpenAttempt()).previousSubscriptionStatus).toBe(
+        SubscriptionStatus.Blocked,
+      )
+    })
+
+    it('lets a shop blocked by a cancelled cycle start and records it as blocked', async () => {
+      vi.spyOn(fixture.datetimeProvider, 'now').mockReturnValue(CANCELLED_CYCLE_END)
+      await seedCancelledShop()
+      openCardCheckoutAtAsaas()
+
+      const response = await startAsManager()
+
+      expect(response.status).toBe(201)
+      expect((await findOpenAttempt()).previousSubscriptionStatus).toBe(
+        SubscriptionStatus.Blocked,
+      )
     })
   })
 
   describe('who may start', () => {
+    it('answers 409 for a cancelled shop that still has access', async () => {
+      vi.spyOn(fixture.datetimeProvider, 'now').mockReturnValue(
+        new Date(CANCELLED_CYCLE_END.getTime() - 1),
+      )
+      await seedCancelledShop()
+
+      const response = await startAsManager()
+
+      expect(response.status).toBe(409)
+      expect(response.body.message).toBe(CANNOT_START_MESSAGE)
+      expect(stub().requests).toHaveLength(0)
+      expect(
+        await checkouts.findLatestByEstablishmentId(accounts.establishmentId),
+      ).toBeUndefined()
+    })
+
     it.each([
       SubscriptionStatus.InitialPaymentPending,
       SubscriptionStatus.Active,

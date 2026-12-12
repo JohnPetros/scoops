@@ -3,6 +3,7 @@ import {
   type BillingAccess,
   BillingAccessLevel,
   BillingAccessPendingStatus,
+  SubscriptionStatus,
   type SubscriptionSummary,
 } from '@scoops/core/billing/domain/structures'
 import { UserProfile } from '@scoops/core/identity/domain/structures'
@@ -10,9 +11,11 @@ import { UserProfile } from '@scoops/core/identity/domain/structures'
 import { type BlockedModule, MODULE_ENTRY_ROUTES } from '@/constants/routes'
 import {
   BLOCKED_FEATURES_LABEL,
+  describeSubscriptionEndedReason,
   EMAIL_USED_TRIAL_MESSAGE,
 } from '@/ui/billing/constants/billing-copy'
 import { useBillingAccessQuery } from '@/ui/billing/hooks/use-billing-access-query'
+import { useFormatLastAccessDate } from '@/ui/billing/hooks/use-format-last-access-date'
 import { useSubscriptionSummaryQuery } from '@/ui/billing/hooks/use-subscription-summary-query'
 import type { BillingPanelAction } from '@/ui/billing/widgets/components/billing-panel-actions'
 import type { BillingStatusPanelProps } from '@/ui/billing/widgets/components/billing-status-panel'
@@ -79,6 +82,18 @@ type SelectBlockedModuleViewParams = {
   timeZone?: string
 }
 
+// A cancellation explains the block only once the subscription is blocked.
+function readEndedCancellation(subscription?: SubscriptionSummary) {
+  if (subscription?.status !== SubscriptionStatus.Blocked) return undefined
+
+  return subscription.cancellation
+}
+
+// Only a trial end is told in the shop's timezone; a cancelled cycle's end is not.
+function needsShopTimeZone(subscription?: SubscriptionSummary) {
+  return Boolean(subscription?.trialEndsAt && !readEndedCancellation(subscription))
+}
+
 // A Manager's reason needs the summary, and the shop's timezone when it has a date.
 // A `pending` summary here was cached before the block, so it gives no reason yet.
 function selectManagerView({
@@ -89,7 +104,7 @@ function selectManagerView({
   const isWaiting =
     !subscription ||
     subscription.status === BillingAccessPendingStatus ||
-    Boolean(subscription.trialEndsAt && !timeZone)
+    (needsShopTimeZone(subscription) && !timeZone)
   if (!isWaiting) return 'manager'
 
   return hasDetailsFailed ? 'error' : 'loading'
@@ -108,11 +123,15 @@ function selectBlockedModuleView(
   return isManager ? selectManagerView(params) : 'operator'
 }
 
-function describeManagerReason(
-  formatDate: ReturnType<typeof useFormatDate>,
-  subscription?: SubscriptionSummary,
-  timeZone?: string,
-) {
+function useManagerReason(subscription?: SubscriptionSummary, timeZone?: string) {
+  const formatDate = useFormatDate()
+  const formatLastAccessDate = useFormatLastAccessDate()
+  const cancellation = readEndedCancellation(subscription)
+  if (cancellation) {
+    return describeSubscriptionEndedReason(
+      formatLastAccessDate(cancellation.accessEndsAt),
+    )
+  }
   if (subscription?.trialUsedByEmail) {
     return `${EMAIL_USED_TRIAL_MESSAGE} ${BLOCKED_FEATURES_LABEL} estão bloqueados. Seus dados continuam guardados.`
   }
@@ -153,18 +172,18 @@ function describeBlockedPanel(
 function useManagerBlockDetails(isNeeded: boolean) {
   const { subscription, subscriptionError, refetchSubscription } =
     useSubscriptionSummaryQuery({ isEnabled: isNeeded })
-  const hasTrialEnd = Boolean(subscription?.trialEndsAt)
+  const isTimeZoneNeeded = needsShopTimeZone(subscription)
   const {
     settings,
     error: settingsError,
     refetch: refetchSettings,
-  } = useEstablishmentSettingsQuery({ isEnabled: isNeeded && hasTrialEnd })
+  } = useEstablishmentSettingsQuery({ isEnabled: isNeeded && isTimeZoneNeeded })
 
   function refetchDetails() {
     if (!isNeeded) return
 
     void refetchSubscription()
-    if (hasTrialEnd) void refetchSettings()
+    if (isTimeZoneNeeded) void refetchSettings()
   }
 
   return {
@@ -207,7 +226,6 @@ function useFocusOnArrival(view: BlockedModuleView) {
 
 export function useBlockedModulePage({ module, returnTo }: BlockedModulePageProps) {
   const { account } = useAuthContext()
-  const formatDate = useFormatDate()
   const isManager = account?.profile === UserProfile.Manager
   const { title, subtitle } = MODULES[module]
   const {
@@ -232,6 +250,7 @@ export function useBlockedModulePage({ module, returnTo }: BlockedModulePageProp
     timeZone,
   })
   const panelRef = useFocusOnArrival(view)
+  const managerReason = useManagerReason(subscription, timeZone)
 
   useReturnOnFullAccess(
     billingAccess,
@@ -251,7 +270,7 @@ export function useBlockedModulePage({ module, returnTo }: BlockedModulePageProp
 
     return describeBlockedPanel(title, {
       actions: MANAGER_ACTIONS,
-      description: describeManagerReason(formatDate, subscription, timeZone),
+      description: managerReason,
       footnote: 'Continuam disponíveis: Assinatura e Minha conta.',
     })
   }

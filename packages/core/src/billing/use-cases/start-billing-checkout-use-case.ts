@@ -204,10 +204,7 @@ export class StartBillingCheckoutUseCase implements UseCase<Request, Response> {
       establishmentId: request.establishmentId,
       paymentMethod: request.paymentMethod,
       status: BillingCheckoutStatus.Open,
-      previousSubscriptionStatus:
-        subscription.status === SubscriptionStatus.Blocked
-          ? SubscriptionStatus.Blocked
-          : SubscriptionStatus.Trial,
+      previousSubscriptionStatus: this.getPreviousStatus(subscription, now),
       expiresAt: new Date(now.getTime() + CHECKOUT_DURATION_IN_MILLISECONDS),
     })
     await eventsRepository.add(
@@ -219,6 +216,17 @@ export class StartBillingCheckoutUseCase implements UseCase<Request, Response> {
     )
 
     return checkout
+  }
+
+  private getPreviousStatus(
+    subscription: Subscription,
+    now: Date,
+  ): BillingCheckout['previousSubscriptionStatus'] {
+    const { status } = this.billingAccess.execute({ subscription, now })
+
+    return status === SubscriptionStatus.Blocked
+      ? SubscriptionStatus.Blocked
+      : SubscriptionStatus.Trial
   }
 
   private async createSession(

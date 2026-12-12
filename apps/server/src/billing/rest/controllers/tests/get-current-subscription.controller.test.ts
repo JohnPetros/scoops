@@ -1,3 +1,4 @@
+import type { Subscription } from '@scoops/core/billing/domain/entities'
 import { BillingCheckoutFaker } from '@scoops/core/billing/domain/entities/fakers'
 import {
   BillingCheckoutStatus,
@@ -8,7 +9,7 @@ import {
 import type { BillingCheckoutsRepository } from '@scoops/core/billing/interfaces'
 import { subscriptionSummaryResponseSchema } from '@scoops/validation'
 import request from 'supertest'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BILLING_REPOSITORIES } from '@/billing/constants'
 import { BillingModuleFixture } from '@/billing/fixtures/billing-module-fixture'
@@ -34,7 +35,10 @@ describe('Get Current Subscription Controller [GET /subscriptions/current]', () 
     checkouts = fixture.get<BillingCheckoutsRepository>(BILLING_REPOSITORIES.checkouts)
   })
 
-  beforeEach(async () => fixture.reset(auth))
+  beforeEach(async () => {
+    vi.restoreAllMocks()
+    await fixture.reset(auth)
+  })
   afterAll(async () => fixture?.close())
 
   function getCurrentSubscription(sessionToken: string) {
@@ -70,6 +74,7 @@ describe('Get Current Subscription Controller [GET /subscriptions/current]', () 
       trialStartedAt: trialStartedAt.toISOString(),
       trialEndsAt: trialEndsAt.toISOString(),
       trialUsedByEmail: false,
+      canCancel: false,
     })
     expect(subscriptionSummaryResponseSchema.safeParse(response.body).success).toBe(true)
     expect(foreignResponse.status).toBe(200)
@@ -79,6 +84,7 @@ describe('Get Current Subscription Controller [GET /subscriptions/current]', () 
       trialStartedAt: foreignTrialStartedAt.toISOString(),
       trialEndsAt: foreignTrialEndsAt.toISOString(),
       trialUsedByEmail: false,
+      canCancel: false,
     })
   })
 
@@ -96,6 +102,7 @@ describe('Get Current Subscription Controller [GET /subscriptions/current]', () 
       ...PLAN,
       status: 'blocked',
       trialUsedByEmail: true,
+      canCancel: false,
     })
     expect(subscriptionSummaryResponseSchema.safeParse(response.body).success).toBe(true)
   })
@@ -108,6 +115,7 @@ describe('Get Current Subscription Controller [GET /subscriptions/current]', () 
       ...PLAN,
       status: 'pending',
       trialUsedByEmail: false,
+      canCancel: false,
     })
   })
 
@@ -179,6 +187,7 @@ describe('Get Current Subscription Controller [GET /subscriptions/current]', () 
       ...PLAN,
       status: 'trial',
       trialUsedByEmail: false,
+      canCancel: false,
       latestCheckout: {
         status: 'open',
         paymentMethod: 'card',
@@ -250,6 +259,100 @@ describe('Get Current Subscription Controller [GET /subscriptions/current]', () 
     expect(response.body.paymentMethod).toStrictEqual({
       type: 'automatic-pix',
       status: 'pending',
+    })
+  })
+
+  describe('cancellation', () => {
+    const requestedAt = new Date('2026-07-02T12:00:00.000Z')
+    const accessEndsAt = new Date('2026-07-16T03:00:00.000Z')
+    const cancellation = {
+      requestedAt: requestedAt.toISOString(),
+      requestedByName: 'Carlo Mendes',
+      accessEndsAt: accessEndsAt.toISOString(),
+    }
+
+    function setNow(instant: string) {
+      vi.spyOn(fixture.datetimeProvider, 'now').mockReturnValue(new Date(instant))
+    }
+
+    // An older resumed row proves the summary reads only the latest one.
+    async function seedHistory(subscription: Subscription) {
+      await fixture.seedSubscriptionCancellation(subscription, {
+        requestedByName: 'Ana Souza',
+        requestedAt: new Date('2026-06-20T12:00:00.000Z'),
+        resumedAt: new Date('2026-06-21T12:00:00.000Z'),
+      })
+      await fixture.seedSubscriptionCancellation(subscription, {
+        requestedByName: 'Carlo Mendes',
+        requestedAt,
+        accessEndsAt,
+      })
+    }
+
+    it('offers cancelling to an active shop and omits any past cancellation', async () => {
+      setNow('2026-07-02T12:00:00.000Z')
+      const subscription = await fixture.seedActiveSubscription()
+      await fixture.seedSubscriptionCancellation(subscription, {
+        resumedAt: new Date('2026-06-21T12:00:00.000Z'),
+      })
+
+      const response = await getCurrentSubscription(accounts.managerToken)
+
+      expect(response.status).toBe(200)
+      expect(response.body).toMatchObject({ status: 'active', canCancel: true })
+      expect(response.body).not.toHaveProperty('cancellation')
+      expect(subscriptionSummaryResponseSchema.safeParse(response.body).success).toBe(
+        true,
+      )
+    })
+
+    it.each([
+      ['2026-07-10T12:00:00.000Z', 'cancellation-scheduled'],
+      ['2026-07-16T03:00:00.000Z', 'blocked'],
+    ])('reports the latest cancellation at %s as %s', async (now, status) => {
+      setNow(now)
+      await seedHistory(
+        await fixture.seedActiveSubscription({
+          status: SubscriptionStatus.CancellationScheduled,
+          cancellationScheduledAt: accessEndsAt,
+        }),
+      )
+
+      const response = await getCurrentSubscription(accounts.managerToken)
+
+      expect(response.status).toBe(200)
+      expect(response.body).toMatchObject({ status, canCancel: false })
+      expect(response.body.cancellation).toStrictEqual(cancellation)
+      expect(subscriptionSummaryResponseSchema.safeParse(response.body).success).toBe(
+        true,
+      )
+    })
+
+    it('keeps the cancellation after a declined re-subscription', async () => {
+      setNow('2026-07-20T12:00:00.000Z')
+      await seedHistory(
+        await fixture.seedActiveSubscription({
+          status: SubscriptionStatus.Blocked,
+          cancellationScheduledAt: accessEndsAt,
+        }),
+      )
+      await checkouts.add(
+        BillingCheckoutFaker.fake({
+          establishmentId: accounts.establishmentId,
+          status: BillingCheckoutStatus.Declined,
+          previousSubscriptionStatus: SubscriptionStatus.Blocked,
+        }),
+      )
+
+      const response = await getCurrentSubscription(accounts.managerToken)
+
+      expect(response.status).toBe(200)
+      expect(response.body).toMatchObject({
+        status: 'blocked',
+        canCancel: false,
+        latestCheckout: { status: 'declined' },
+      })
+      expect(response.body.cancellation).toStrictEqual(cancellation)
     })
   })
 })

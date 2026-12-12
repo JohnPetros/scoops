@@ -10,6 +10,8 @@ import type {
   BillingCheckoutsRepository,
   BillingProfilesRepository,
   BillingProviderEventsRepository,
+  SubscriptionCancellationsRepository,
+  SubscriptionChangeLock,
   SubscriptionsRepository,
   TrialEligibilitiesRepository,
 } from '@scoops/core/billing/interfaces'
@@ -30,6 +32,10 @@ export class BillingSeeder {
     private readonly profilesRepository: BillingProfilesRepository,
     @Inject(BILLING_REPOSITORIES.providerEvents)
     private readonly providerEventsRepository: BillingProviderEventsRepository,
+    @Inject(BILLING_REPOSITORIES.subscriptionCancellations)
+    private readonly subscriptionCancellationsRepository: SubscriptionCancellationsRepository,
+    @Inject(BILLING_REPOSITORIES.subscriptionChangeLock)
+    private readonly subscriptionChangeLock: SubscriptionChangeLock,
     @Inject(BILLING_REPOSITORIES.subscriptions)
     private readonly subscriptionsRepository: SubscriptionsRepository,
     @Inject(BILLING_REPOSITORIES.trialEligibilities)
@@ -42,6 +48,8 @@ export class BillingSeeder {
     await this.acceptancesRepository.removeAll()
     await this.profilesRepository.removeAll()
     await this.trialEligibilitiesRepository.removeAll()
+    await this.subscriptionChangeLock.removeAll()
+    await this.subscriptionCancellationsRepository.removeAll()
     await this.subscriptionsRepository.removeAll()
   }
 

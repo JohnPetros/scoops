@@ -76,6 +76,14 @@ describe('BillingDataCard', () => {
     expect(onEditMock).toHaveBeenCalledOnce()
   })
 
+  it('shows the billing data without an edit action when none is given', () => {
+    renderCard({ onEdit: undefined })
+
+    const region = screen.getByRole('region', { name: 'Dados de faturamento' })
+    expect(region.textContent).toContain('Sorveteria Central Ltda')
+    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull()
+  })
+
   it('disables the edit while the opener asks for it', () => {
     renderCard({ isEditDisabled: true })
 

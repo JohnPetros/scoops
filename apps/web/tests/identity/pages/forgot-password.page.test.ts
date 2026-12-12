@@ -11,6 +11,11 @@ test.describe('ForgotPasswordPage', () => {
       'email',
     )
     await expect(page.getByRole('button', { name: 'Enviar instruções' })).toBeEnabled()
+    // A global `font: inherit` outside the cascade layers once overrode this weight.
+    await expect(page.getByRole('button', { name: 'Enviar instruções' })).toHaveCSS(
+      'font-weight',
+      '800',
+    )
     await expect(page.getByRole('link', { name: 'Voltar para entrar' })).toBeVisible()
   })
 

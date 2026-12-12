@@ -165,6 +165,7 @@ describe('Apply Billing Provider Event Use Case', () => {
       })
       expect(subscriptions.replace).toHaveBeenCalledExactlyOnceWith('establishment-id', {
         status: 'active',
+        cancellationScheduledAt: null,
         currentPeriodStartedAt: CONFIRMED_AT,
         currentPeriodEndsAt: NEXT_DUE_DATE,
         paymentMethod: visa,
@@ -204,6 +205,7 @@ describe('Apply Billing Provider Event Use Case', () => {
           'establishment-id',
           {
             status: 'active',
+            cancellationScheduledAt: null,
             currentPeriodStartedAt: CONFIRMED_AT,
             currentPeriodEndsAt: NEXT_DUE_DATE,
             paymentMethod,
@@ -410,6 +412,7 @@ describe('Apply Billing Provider Event Use Case', () => {
 
       expect(subscriptions.replace).toHaveBeenCalledExactlyOnceWith('establishment-id', {
         status: 'active',
+        cancellationScheduledAt: null,
         currentPeriodStartedAt: NOW,
         paymentMethod: { type: 'card', status: 'active' },
       })
@@ -623,6 +626,51 @@ describe('Apply Billing Provider Event Use Case', () => {
     })
   })
 
+  describe('subscribing again after a cancelled cycle', () => {
+    const newAttempt = () => checkoutOf({ previousSubscriptionStatus: 'blocked' })
+    const cancelledShop = (overrides: Partial<Subscription> = {}) =>
+      subscriptionOf({
+        status: 'cancellation-scheduled',
+        cancellationScheduledAt: NOW,
+        trialEndsAt: new Date('2026-05-15T13:00:00.000Z'),
+        providerSubscriptionId: 'sub_old',
+        ...overrides,
+      })
+
+    it('keeps the shop blocked when the payment is declined', async () => {
+      givenOpenCheckout(newAttempt(), cancelledShop(), { status: 'declined' })
+
+      await useCase.execute(receivedEvent({ type: 'payment-declined' }))
+
+      expect(subscriptions.replace).toHaveBeenCalledExactlyOnceWith('establishment-id', {
+        status: 'blocked',
+      })
+      expect(events.add).not.toHaveBeenCalled()
+    })
+
+    it('clears the cancellation date and reactivates when the payment is confirmed', async () => {
+      givenOpenCheckout(newAttempt(), cancelledShop(), confirmed)
+
+      await useCase.execute(receivedEvent())
+
+      expect(subscriptions.replace).toHaveBeenCalledExactlyOnceWith('establishment-id', {
+        status: 'active',
+        cancellationScheduledAt: null,
+        currentPeriodStartedAt: CONFIRMED_AT,
+        currentPeriodEndsAt: NEXT_DUE_DATE,
+        paymentMethod: visa,
+        providerSubscriptionId: 'sub_1',
+      })
+      expect(events.add).toHaveBeenCalledExactlyOnceWith(
+        new SubscriptionReactivatedEvent({
+          subscriptionId: 'subscription-id',
+          establishmentId: 'establishment-id',
+          status: 'active',
+        }),
+      )
+    })
+  })
+
   describe('checkout closed at Asaas', () => {
     it.each([
       ['checkout-cancelled', 'cancelled'],
@@ -694,6 +742,25 @@ describe('Apply Billing Provider Event Use Case', () => {
       },
     )
 
+    it('stores the authorization of a shop with a scheduled cancellation, which stays scheduled', async () => {
+      const snapshot: PaymentMethodSnapshot = {
+        type: 'automatic-pix',
+        status: 'cancelled',
+      }
+      subscriptions.findByEstablishmentId.mockResolvedValue({
+        ...activePix,
+        status: 'cancellation-scheduled',
+        cancellationScheduledAt: new Date(NOW.getTime() + 1),
+      })
+      billingProvider.findPaymentMethod.mockResolvedValue(snapshot)
+
+      await useCase.execute(authorization)
+
+      expect(subscriptions.replace).toHaveBeenCalledExactlyOnceWith('establishment-id', {
+        paymentMethod: snapshot,
+      })
+    })
+
     it('reads the Asaas authorization outside any transaction', async () => {
       subscriptions.findByEstablishmentId.mockResolvedValue(activePix)
 
@@ -706,6 +773,14 @@ describe('Apply Billing Provider Event Use Case', () => {
     it.each([
       ['has no subscription', undefined],
       ['is not active', { ...activePix, status: 'blocked' as const }],
+      [
+        'has reached the end of its cancelled access',
+        {
+          ...activePix,
+          status: 'cancellation-scheduled' as const,
+          cancellationScheduledAt: NOW,
+        },
+      ],
       [
         'is paid by card',
         {

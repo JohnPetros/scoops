@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import type { BillingProfile } from '@scoops/core/billing/domain/entities'
 import {
   BillingAccessPendingStatus,
@@ -11,14 +11,19 @@ import { subscriptionSearchSchema } from '@scoops/validation'
 import { ROUTES } from '@/constants/routes'
 import {
   ACTIVE_SUBSCRIPTION_COPY,
+  describeCancellationScheduled,
+  describeSubscriptionEndedTitle,
   EMAIL_USED_TRIAL_MESSAGE,
   PENDING_PAYMENT_COPY,
 } from '@/ui/billing/constants/billing-copy'
+import { hasRevocablePixAuthorization } from '@/ui/billing/constants/payment-method-presentation'
 import { useBillingAccessQuery } from '@/ui/billing/hooks/use-billing-access-query'
 import { useBillingProfileQuery } from '@/ui/billing/hooks/use-billing-profile-query'
+import { useFormatLastAccessDate } from '@/ui/billing/hooks/use-format-last-access-date'
 import { useSubscriptionSummaryQuery } from '@/ui/billing/hooks/use-subscription-summary-query'
 import { useEstablishmentSettingsQuery } from '@/ui/identity/hooks/use-establishment-settings-query'
 import type { BillingDetailsDialogProps } from '@/ui/billing/widgets/components/billing-details-dialog'
+import type { CancelSubscriptionDialogProps } from '@/ui/billing/widgets/components/cancel-subscription-dialog'
 import type { CheckoutSummaryDialogProps } from '@/ui/billing/widgets/components/checkout-summary-dialog'
 import { useFormatCurrency } from '@/ui/shared/hooks/use-format-currency'
 import { useFormatDate } from '@/ui/shared/hooks/use-format-date'
@@ -31,13 +36,16 @@ import {
   describeActiveSubscription,
   describeOpenCheckout,
   describePendingPayment,
+  describeScheduledCancellation,
   describeTrialProgress,
   type FormatDate,
+  type FormatLastAccessDate,
   formatLongDate,
   isTrialValid,
   type OpenCheckoutModel,
   type PendingPaymentModel,
   readActivePeriod,
+  type ScheduledCancellationModel,
 } from './describe-subscription'
 import type { CheckoutReturnMessageProps } from './checkout-return-message'
 import type { CheckoutReturn } from './checkout-return-message/use-checkout-return-message'
@@ -45,6 +53,8 @@ import type { ActiveViewProps } from './active-view'
 import type { BlockedViewProps } from './blocked-view'
 import type { OpenCheckoutNoticeProps } from './open-checkout-notice'
 import type { PendingPaymentViewProps } from './pending-payment-view'
+import type { ScheduledCancellationViewProps } from './scheduled-cancellation-view'
+import { SCHEDULED_CANCELLATION_PILL } from './subscription-status-pill'
 import type { TrialViewProps } from './trial-view'
 
 // The later reads cover a browser clock that runs ahead of the server.
@@ -60,6 +70,7 @@ export type SubscriptionView =
   | 'blocked'
   | 'pending-payment'
   | 'active'
+  | 'cancellation-scheduled'
 
 const CHECKOUT_VIEWS: readonly SubscriptionView[] = [
   'trial',
@@ -67,11 +78,31 @@ const CHECKOUT_VIEWS: readonly SubscriptionView[] = [
   'pending-payment',
   'active',
 ]
+// A scheduled cancellation shows the billing data but no checkout return message.
+const BILLING_PROFILE_VIEWS: readonly SubscriptionView[] = [
+  ...CHECKOUT_VIEWS,
+  'cancellation-scheduled',
+]
 
 type SelectSubscriptionViewParams = {
   hasFailed: boolean
   subscription?: SubscriptionSummary
   timeZone?: string
+}
+
+// A paid subscription needs its period; a scheduled cancellation, also who asked for it.
+function selectPaidView(
+  subscription: SubscriptionSummary,
+  unresolvedView: SubscriptionView,
+  timeZone?: string,
+): SubscriptionView {
+  const hasPeriod = Boolean(readActivePeriod(subscription))
+  if (subscription.status === SubscriptionStatus.Active) {
+    return hasPeriod ? 'active' : 'error'
+  }
+  if (!hasPeriod || !subscription.cancellation) return 'error'
+
+  return timeZone ? 'cancellation-scheduled' : unresolvedView
 }
 
 // The dates are only shown in the shop's timezone, so a dated view waits for it.
@@ -85,8 +116,11 @@ function selectSubscriptionView({
 
   const { status, trialStartedAt, trialEndsAt } = subscription
   if (status === BillingAccessPendingStatus) return 'preparing'
-  if (status === SubscriptionStatus.Active) {
-    return readActivePeriod(subscription) ? 'active' : 'error'
+  if (
+    status === SubscriptionStatus.Active ||
+    status === SubscriptionStatus.CancellationScheduled
+  ) {
+    return selectPaidView(subscription, unresolvedView, timeZone)
   }
   if (status === SubscriptionStatus.InitialPaymentPending) {
     return timeZone ? 'pending-payment' : unresolvedView
@@ -136,6 +170,7 @@ function describeStatusPill({
       tone: 'success',
     } as const
   }
+  if (view === 'cancellation-scheduled') return SCHEDULED_CANCELLATION_PILL
   if (view !== 'trial' || !subscription?.trialEndsAt) return undefined
 
   const endDay = formatDate(subscription.trialEndsAt, {
@@ -153,9 +188,13 @@ function describeStatusPill({
 
 function describeBlockedTitle(
   formatDate: FormatDate,
-  { trialEndsAt, trialUsedByEmail }: SubscriptionSummary,
+  formatLastAccessDate: FormatLastAccessDate,
+  { cancellation, trialEndsAt, trialUsedByEmail }: SubscriptionSummary,
   timeZone?: string,
 ) {
+  if (cancellation) {
+    return describeSubscriptionEndedTitle(formatLastAccessDate(cancellation.accessEndsAt))
+  }
   if (trialUsedByEmail) return EMAIL_USED_TRIAL_MESSAGE
   if (!trialEndsAt) return 'O teste terminou sem pagamento confirmado'
 
@@ -232,9 +271,9 @@ const CLOSED_DIALOG: CheckoutDialogState = {
   paymentMethod: PaymentMethodType.Card,
 }
 
-// Focus returns to the control that opened the dialogs, or to `Assinar agora`
-// when they open without one, as with `?checkout=start`.
-function useFinalFocus(subscribeButtonRef: RefObject<HTMLButtonElement | null>) {
+// Focus returns to the control that opened the dialog, or to the fallback when there is
+// none, as with `?checkout=start` or a cancel action that a new read removed.
+function useFinalFocus(fallbackRef: RefObject<HTMLElement | null>) {
   const openerRef = useRef<HTMLElement | null>(null)
 
   function rememberOpener() {
@@ -248,7 +287,7 @@ function useFinalFocus(subscribeButtonRef: RefObject<HTMLButtonElement | null>) 
   function getFinalFocusTarget() {
     const opener = openerRef.current
 
-    return opener?.isConnected ? opener : subscribeButtonRef.current
+    return opener?.isConnected ? opener : fallbackRef.current
   }
 
   return { rememberOpener, getFinalFocusTarget }
@@ -469,6 +508,7 @@ function useSubscriptionSource() {
 type DescribeViewModelsParams = {
   formatCurrency: ReturnType<typeof useFormatCurrency>
   formatDate: FormatDate
+  formatLastAccessDate: FormatLastAccessDate
   subscription?: SubscriptionSummary
   subscriptionUpdatedAt: number
   timeZone?: string
@@ -480,11 +520,34 @@ type ViewModels = {
   openCheckout?: OpenCheckoutModel
   pendingPayment?: PendingPaymentModel
   activeSubscription?: ActiveSubscriptionModel
+  scheduledCancellation?: ScheduledCancellationModel
+}
+
+function describeScheduledModel({
+  formatDate,
+  formatLastAccessDate,
+  subscription,
+  timeZone,
+}: Pick<DescribeViewModelsParams, 'formatDate' | 'formatLastAccessDate' | 'timeZone'> & {
+  subscription: SubscriptionSummary
+}) {
+  const { cancellation } = subscription
+  const period = readActivePeriod(subscription)
+  if (!cancellation || !period) return undefined
+
+  return describeScheduledCancellation({
+    cancellation,
+    formatDate,
+    formatLastAccessDate,
+    period,
+    timeZone,
+  })
 }
 
 function describeViewModels({
   formatCurrency,
   formatDate,
+  formatLastAccessDate,
   subscription,
   subscriptionUpdatedAt,
   timeZone,
@@ -521,6 +584,15 @@ function describeViewModels({
           subscription,
         })
       : undefined,
+    scheduledCancellation:
+      view === 'cancellation-scheduled'
+        ? describeScheduledModel({
+            formatDate,
+            formatLastAccessDate,
+            subscription,
+            timeZone,
+          })
+        : undefined,
   }
 }
 
@@ -544,6 +616,7 @@ type DescribeViewsParams = {
   billingProfile?: BillingProfile | null
   formatCurrency: ReturnType<typeof useFormatCurrency>
   formatDate: FormatDate
+  formatLastAccessDate: FormatLastAccessDate
   isLoadingBillingProfile: boolean
   models: ViewModels
   openCheckoutNotice?: OpenCheckoutNoticeProps
@@ -556,17 +629,29 @@ type DescribeViewsParams = {
   onSubscribe: () => void
 }
 
+type ActiveViewContent = Omit<
+  ActiveViewProps,
+  'nextChargeHeadingRef' | 'onCancelSubscription'
+>
+
+type ScheduledViewContent = Omit<
+  ScheduledCancellationViewProps,
+  'shouldFocusAccessEnd' | 'onAccessEndFocused' | 'onResumeConflict' | 'onResumed'
+>
+
 type SubscriptionViews = {
   trialView?: TrialViewProps
   blockedView?: BlockedViewProps
   pendingPaymentView?: PendingPaymentViewProps
-  activeView?: ActiveViewProps
+  activeContent?: ActiveViewContent
+  scheduledContent?: ScheduledViewContent
 }
 
 function describeViews({
   billingProfile,
   formatCurrency,
   formatDate,
+  formatLastAccessDate,
   isLoadingBillingProfile,
   models,
   openCheckoutNotice,
@@ -585,6 +670,7 @@ function describeViews({
   const planName = subscription.planName
   const monthlyPrice = formatCurrency(subscription.monthlyPrice)
   const billing = { billingProfile, isLoadingBillingProfile, onEditBillingData }
+  const plan = { monthlyPrice, planName }
 
   return {
     trialView: trialProgress && {
@@ -603,7 +689,12 @@ function describeViews({
             openCheckout: openCheckoutNotice,
             planName,
             subscribeButtonRef,
-            title: describeBlockedTitle(formatDate, subscription, timeZone),
+            title: describeBlockedTitle(
+              formatDate,
+              formatLastAccessDate,
+              subscription,
+              timeZone,
+            ),
             onSubscribe,
           }
         : undefined,
@@ -614,11 +705,166 @@ function describeViews({
       planName,
       onRefresh: onRefreshStatus,
     },
-    activeView: activeSubscription && {
+    activeContent: activeSubscription && {
       ...activeSubscription,
       ...billing,
-      monthlyPrice,
-      planName,
+      ...plan,
+      canCancel: subscription.canCancel,
+    },
+    scheduledContent: models.scheduledCancellation && {
+      ...models.scheduledCancellation,
+      ...plan,
+      billingProfile,
+      isLoadingBillingProfile,
+    },
+  }
+}
+
+type PendingFocus = 'access-end' | 'next-charge' | 'subscribe'
+
+// Keeps where the focus goes next until the view that holds the target is shown.
+function usePendingFocus(
+  view: SubscriptionView,
+  subscribeButtonRef: RefObject<HTMLButtonElement | null>,
+) {
+  const [pendingFocus, setPendingFocus] = useState<PendingFocus>()
+  const nextChargeHeadingRef = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    if (pendingFocus === 'next-charge' && view === 'active') {
+      nextChargeHeadingRef.current?.focus()
+    } else if (pendingFocus === 'subscribe' && view === 'blocked') {
+      subscribeButtonRef.current?.focus()
+    } else return
+
+    setPendingFocus(undefined)
+  }, [pendingFocus, view, subscribeButtonRef])
+
+  return { pendingFocus, nextChargeHeadingRef, setPendingFocus }
+}
+
+type UseCancellationFlowParams = {
+  subscribeButtonRef: RefObject<HTMLButtonElement | null>
+  view: SubscriptionView
+  onCancellationScheduled: () => void
+}
+
+// Cancelling and resuming replace the view that was acted on, so the page keeps the
+// dialog, the announcement and where the focus goes next.
+function useCancellationFlow({
+  subscribeButtonRef,
+  view,
+  onCancellationScheduled,
+}: UseCancellationFlowParams) {
+  const formatLastAccessDate = useFormatLastAccessDate()
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [announcement, setAnnouncement] = useState('')
+  const { pendingFocus, nextChargeHeadingRef, setPendingFocus } = usePendingFocus(
+    view,
+    subscribeButtonRef,
+  )
+  const { rememberOpener, getFinalFocusTarget } = useFinalFocus(nextChargeHeadingRef)
+
+  useEffect(() => {
+    if (view !== 'active') setIsDialogOpen(false)
+  }, [view])
+
+  function openDialog() {
+    rememberOpener()
+    setAnnouncement('')
+    setPendingFocus(undefined)
+    setIsDialogOpen(true)
+  }
+
+  function closeDialog() {
+    setIsDialogOpen(false)
+  }
+
+  function handleCancelled({ cancellation }: SubscriptionSummary) {
+    onCancellationScheduled()
+    setPendingFocus('access-end')
+    if (!cancellation) return
+
+    const lastAccessDate = formatLastAccessDate(cancellation.accessEndsAt)
+    setAnnouncement(describeCancellationScheduled(lastAccessDate))
+  }
+
+  function handleResumed(message: string) {
+    setAnnouncement(message)
+    setPendingFocus('next-charge')
+  }
+
+  // The summary read that follows a conflict replaces the view and its action.
+  function handleResumeConflict() {
+    setPendingFocus('subscribe')
+  }
+
+  const handleAccessEndFocused = useCallback(
+    () => setPendingFocus(undefined),
+    [setPendingFocus],
+  )
+
+  return {
+    announcement,
+    isDialogOpen,
+    nextChargeHeadingRef,
+    shouldFocusAccessEnd: pendingFocus === 'access-end',
+    getFinalFocusTarget,
+    openDialog,
+    closeDialog,
+    handleCancelled,
+    handleResumed,
+    handleResumeConflict,
+    handleAccessEndFocused,
+  }
+}
+
+type DescribeCancellationViewsParams = {
+  activeContent?: ActiveViewContent
+  currentPeriodEndsAt?: Date
+  flow: ReturnType<typeof useCancellationFlow>
+  scheduledContent?: ScheduledViewContent
+}
+
+type CancellationViews = {
+  // Defined on the views that cancelling and resuming switch between.
+  announcement?: string
+  activeView?: ActiveViewProps
+  cancelDialog?: CancelSubscriptionDialogProps
+  scheduledCancellationView?: ScheduledCancellationViewProps
+}
+
+function describeCancellationViews({
+  activeContent,
+  currentPeriodEndsAt,
+  flow,
+  scheduledContent,
+}: DescribeCancellationViewsParams): CancellationViews {
+  return {
+    announcement: activeContent || scheduledContent ? flow.announcement : undefined,
+    activeView: activeContent && {
+      ...activeContent,
+      nextChargeHeadingRef: flow.nextChargeHeadingRef,
+      onCancelSubscription: flow.openDialog,
+    },
+    // Present with the whole active view, so that a re-read cannot take the dialog away.
+    cancelDialog:
+      activeContent && currentPeriodEndsAt
+        ? {
+            open: flow.isDialogOpen,
+            currentPeriodEndsAt,
+            shouldWarnAboutPix: hasRevocablePixAuthorization(activeContent.paymentMethod),
+            finalFocus: flow.getFinalFocusTarget,
+            onCancelled: flow.handleCancelled,
+            onClose: flow.closeDialog,
+          }
+        : undefined,
+    scheduledCancellationView: scheduledContent && {
+      ...scheduledContent,
+      shouldFocusAccessEnd: flow.shouldFocusAccessEnd,
+      onAccessEndFocused: flow.handleAccessEndFocused,
+      onResumeConflict: flow.handleResumeConflict,
+      onResumed: flow.handleResumed,
     },
   }
 }
@@ -632,6 +878,7 @@ type UseSubscriptionViewsParams = {
   subscriptionUpdatedAt: number
   timeZone?: string
   view: SubscriptionView
+  onCancellationScheduled: () => void
   onRefreshStatus: () => void
 }
 
@@ -644,13 +891,16 @@ function useSubscriptionViews({
   subscriptionUpdatedAt,
   timeZone,
   view,
+  onCancellationScheduled,
   onRefreshStatus,
 }: UseSubscriptionViewsParams) {
   const formatCurrency = useFormatCurrency()
   const formatDate = useFormatDate()
+  const formatLastAccessDate = useFormatLastAccessDate()
   const models = describeViewModels({
     formatCurrency,
     formatDate,
+    formatLastAccessDate,
     subscription,
     subscriptionUpdatedAt,
     timeZone,
@@ -660,10 +910,32 @@ function useSubscriptionViews({
     models.openCheckout,
     dialogs.openCheckout,
   )
+  const cancellationFlow = useCancellationFlow({
+    subscribeButtonRef,
+    view,
+    onCancellationScheduled,
+  })
 
   function handleSubscribe() {
     dialogs.openCheckout()
   }
+
+  const { activeContent, scheduledContent, ...views } = describeViews({
+    billingProfile,
+    formatCurrency,
+    formatDate,
+    formatLastAccessDate,
+    isLoadingBillingProfile,
+    models,
+    openCheckoutNotice,
+    subscribeButtonRef,
+    subscription,
+    timeZone,
+    view,
+    onEditBillingData: dialogs.openBillingDataEditor,
+    onRefreshStatus,
+    onSubscribe: handleSubscribe,
+  })
 
   return {
     handleSubscribe,
@@ -674,20 +946,12 @@ function useSubscriptionViews({
       timeZone,
       view,
     }),
-    ...describeViews({
-      billingProfile,
-      formatCurrency,
-      formatDate,
-      isLoadingBillingProfile,
-      models,
-      openCheckoutNotice,
-      subscribeButtonRef,
-      subscription,
-      timeZone,
-      view,
-      onEditBillingData: dialogs.openBillingDataEditor,
-      onRefreshStatus,
-      onSubscribe: handleSubscribe,
+    ...views,
+    ...describeCancellationViews({
+      activeContent,
+      currentPeriodEndsAt: subscription?.currentPeriodEndsAt,
+      flow: cancellationFlow,
+      scheduledContent,
     }),
   }
 }
@@ -707,7 +971,7 @@ export function useSubscriptionPage() {
     billingProfileError,
     isLoadingBillingProfile,
     refetchBillingProfile,
-  } = useBillingProfileQuery({ isEnabled: CHECKOUT_VIEWS.includes(view) })
+  } = useBillingProfileQuery({ isEnabled: BILLING_PROFILE_VIEWS.includes(view) })
   const dialogs = useCheckoutDialogs({
     billingProfile,
     isLoadingBillingProfile,
@@ -728,6 +992,7 @@ export function useSubscriptionPage() {
     subscriptionUpdatedAt,
     timeZone,
     view,
+    onCancellationScheduled: dismissCheckoutReturn,
     onRefreshStatus: handleRefreshStatus,
   })
 

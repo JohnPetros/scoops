@@ -24,6 +24,9 @@ type JsonObject = Record<string, unknown>
 type ProviderCall = Parameters<TelemetryProvider['recordProviderCall']>[0]
 type ProviderOperation = ProviderCall['operation']
 type PaymentStatus = BillingProviderPayment['status']
+type RenewalStop = Parameters<BillingProvider['cancelSubscription']>[0]
+type RenewalStopResult = Awaited<ReturnType<BillingProvider['cancelSubscription']>>
+type RenewalRestart = Parameters<BillingProvider['resumeSubscription']>[0]
 
 type AsaasRequest = {
   readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE'
@@ -49,6 +52,8 @@ const ASAAS_TIME_ZONE = 'America/Sao_Paulo'
 const ASAAS_EVENT_OFFSET = '-03:00'
 const SUBSCRIPTION_SCAN_PAGE_SIZE = 100
 const SUBSCRIPTION_SCAN_PAGES = 5
+const PENDING_PAYMENTS_PAGE_SIZE = 100
+const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const DATE_ONLY_PATTERN = /^(\d{4}-\d{2}-\d{2})/
 const EVENT_DATE_PATTERN = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/
@@ -116,6 +121,8 @@ const PIX_AUTHORIZATION_STATUSES: ReadonlyMap<string, PaymentMethodStatus> = new
 export class AsaasBillingProvider implements BillingProvider {
   private readonly apiUrl: string
   private readonly apiKey: string
+  // Failures after which Asaas may still have applied the change.
+  private readonly unconfirmedFailures = new WeakSet<Error>()
 
   constructor(
     envProvider: EnvProvider,
@@ -180,12 +187,12 @@ export class AsaasBillingProvider implements BillingProvider {
     return this.reject()
   }
 
-  cancelSubscription(): Promise<void> {
-    return this.reject()
+  cancelSubscription(request: RenewalStop): Promise<RenewalStopResult> {
+    return this.track('cancelSubscription', () => this.stopRenewal(request))
   }
 
-  resumeSubscription(): Promise<void> {
-    return this.reject()
+  resumeSubscription(request: RenewalRestart): Promise<void> {
+    return this.track('resumeSubscription', () => this.restartRenewal(request))
   }
 
   refundCharge(): Promise<void> {
@@ -429,11 +436,13 @@ export class AsaasBillingProvider implements BillingProvider {
   }
 
   private discardSubscription(providerSubscriptionId: string): Promise<void> {
-    return this.cleanUp(() => this.deleteSubscription(providerSubscriptionId))
+    return this.cleanUp('cancelCheckout', () =>
+      this.deleteSubscription(providerSubscriptionId),
+    )
   }
 
   private discardUnconfirmedSubscription(checkoutId: string): Promise<void> {
-    return this.cleanUp(async () => {
+    return this.cleanUp('cancelCheckout', async () => {
       const providerSubscriptionId = await this.findSubscriptionId(checkoutId)
 
       if (providerSubscriptionId) await this.deleteSubscription(providerSubscriptionId)
@@ -462,7 +471,10 @@ export class AsaasBillingProvider implements BillingProvider {
     })
   }
 
-  private async cleanUp(run: () => Promise<void>): Promise<void> {
+  private async cleanUp(
+    operation: ProviderOperation,
+    run: () => Promise<void>,
+  ): Promise<void> {
     const startedAt = Date.now()
 
     try {
@@ -470,7 +482,7 @@ export class AsaasBillingProvider implements BillingProvider {
     } catch (error) {
       this.telemetry.recordProviderCall({
         dependency: PROVIDER_DEPENDENCY,
-        operation: 'cancelCheckout',
+        operation,
         outcome: 'failure',
         durationMs: Date.now() - startedAt,
         errorClass: error instanceof Error ? error.constructor.name : 'Error',
@@ -493,6 +505,198 @@ export class AsaasBillingProvider implements BillingProvider {
     await this.sendCancellation({
       method: 'DELETE',
       path: `/subscriptions/${encodeURIComponent(checkout.providerSubscriptionId)}`,
+    })
+  }
+
+  private async stopRenewal({
+    providerSubscriptionId,
+    lastAccessDate,
+  }: RenewalStop): Promise<RenewalStopResult> {
+    const removedPaymentIds: string[] = []
+
+    try {
+      const paymentIds = await this.findPendingPaymentIds(
+        providerSubscriptionId,
+        this.formatCalendarDate(lastAccessDate),
+      )
+
+      for (const paymentId of paymentIds)
+        await this.attemptChange(
+          () => this.removePayment(paymentId),
+          () => removedPaymentIds.push(paymentId),
+        )
+
+      await this.changeEndDate('cancelSubscription', providerSubscriptionId, {
+        endDate: this.formatPreviousDay(lastAccessDate),
+        previousEndDate: null,
+      })
+
+      return { removedPaymentIds }
+    } catch {
+      for (const paymentId of removedPaymentIds)
+        await this.cleanUp('cancelSubscription', async () => {
+          await this.restorePayment(paymentId)
+        })
+
+      throw this.unavailable()
+    }
+  }
+
+  private async restartRenewal({
+    providerSubscriptionId,
+    removedPaymentIds,
+  }: RenewalRestart): Promise<void> {
+    const restoredPaymentIds: string[] = []
+    const dueDates: string[] = []
+
+    try {
+      for (const paymentId of removedPaymentIds) {
+        const payment = await this.attemptChange(
+          () => this.restorePayment(paymentId),
+          () => restoredPaymentIds.push(paymentId),
+        )
+        dueDates.push(this.readDueDate(payment))
+      }
+
+      await this.changeEndDate('resumeSubscription', providerSubscriptionId, {
+        endDate: null,
+        previousEndDate:
+          removedPaymentIds.length > 0
+            ? this.findDayBeforeFirst(dueDates)
+            : await this.readEndDate(providerSubscriptionId),
+      })
+    } catch {
+      for (const paymentId of restoredPaymentIds)
+        await this.cleanUp('resumeSubscription', () => this.removePayment(paymentId))
+
+      throw this.unavailable()
+    }
+  }
+
+  // Marks the change for undoing when Asaas confirmed it or may have applied it.
+  private async attemptChange<T>(
+    change: () => Promise<T>,
+    markForUndo: () => void,
+  ): Promise<T> {
+    try {
+      const result = await change()
+      markForUndo()
+      return result
+    } catch (error) {
+      if (this.isUnconfirmed(error)) markForUndo()
+
+      throw error
+    }
+  }
+
+  private async changeEndDate(
+    operation: ProviderOperation,
+    providerSubscriptionId: string,
+    change: {
+      readonly endDate: string | null
+      readonly previousEndDate: string | null | undefined
+    },
+  ): Promise<void> {
+    try {
+      await this.saveEndDate(providerSubscriptionId, change.endDate)
+    } catch (error) {
+      const { previousEndDate } = change
+
+      if (previousEndDate !== undefined && this.isUnconfirmed(error))
+        await this.cleanUp(operation, () =>
+          this.saveEndDate(providerSubscriptionId, previousEndDate),
+        )
+
+      throw error
+    }
+  }
+
+  private async findPendingPaymentIds(
+    providerSubscriptionId: string,
+    firstDueDate: string,
+  ): Promise<string[]> {
+    const response = await this.send({
+      method: 'GET',
+      path: '/payments',
+      query: {
+        subscription: providerSubscriptionId,
+        status: 'PENDING',
+        limit: String(PENDING_PAYMENTS_PAGE_SIZE),
+      },
+    })
+
+    return this.readList(response)
+      .filter(
+        (payment) =>
+          payment.deleted !== true &&
+          this.readString(payment, 'subscription') === providerSubscriptionId &&
+          this.readDueDate(payment) >= firstDueDate,
+      )
+      .sort((first, second) =>
+        this.readDueDate(first).localeCompare(this.readDueDate(second)),
+      )
+      .map((payment) => this.readId(payment))
+  }
+
+  private async removePayment(paymentId: string): Promise<void> {
+    try {
+      await this.sendOrNotFound({
+        method: 'DELETE',
+        path: `/payments/${encodeURIComponent(paymentId)}`,
+      })
+    } catch (error) {
+      if (!(await this.findPaymentAlreadyChanged(error, paymentId, true))) throw error
+    }
+  }
+
+  private async restorePayment(paymentId: string): Promise<JsonObject> {
+    try {
+      return await this.send({
+        method: 'POST',
+        path: `/payments/${encodeURIComponent(paymentId)}/restore`,
+        body: {},
+      })
+    } catch (error) {
+      const payment = await this.findPaymentAlreadyChanged(error, paymentId, false)
+
+      if (!payment) throw error
+
+      return payment
+    }
+  }
+
+  private async findPaymentAlreadyChanged(
+    refusal: unknown,
+    paymentId: string,
+    isRemoved: boolean,
+  ): Promise<JsonObject | undefined> {
+    if (!(refusal instanceof BadRequestError)) return undefined
+
+    const payment = await this.sendOrNotFound({
+      method: 'GET',
+      path: `/payments/${encodeURIComponent(paymentId)}`,
+    })
+
+    return payment?.deleted === isRemoved ? payment : undefined
+  }
+
+  private async readEndDate(providerSubscriptionId: string): Promise<string | undefined> {
+    const subscription = await this.send({
+      method: 'GET',
+      path: `/subscriptions/${encodeURIComponent(providerSubscriptionId)}`,
+    })
+
+    return this.readString(subscription, 'endDate')
+  }
+
+  private async saveEndDate(
+    providerSubscriptionId: string,
+    endDate: string | null,
+  ): Promise<void> {
+    await this.send({
+      method: 'PUT',
+      path: `/subscriptions/${encodeURIComponent(providerSubscriptionId)}`,
+      body: { endDate },
     })
   }
 
@@ -692,8 +896,8 @@ export class AsaasBillingProvider implements BillingProvider {
     const response = await this.fetchFromAsaas(request)
 
     if (response.status === 404) return undefined
-    if (response.status >= 500 || UNAVAILABLE_CLIENT_STATUSES.has(response.status))
-      throw this.unavailable()
+    if (response.status >= 500) throw this.unconfirmed()
+    if (UNAVAILABLE_CLIENT_STATUSES.has(response.status)) throw this.unavailable()
     if (response.status >= 400) throw new BadRequestError(PROVIDER_REJECTED_MESSAGE)
 
     return response.body
@@ -717,7 +921,7 @@ export class AsaasBillingProvider implements BillingProvider {
 
       return { status: response.status, body: this.parseBody(await response.text()) }
     } catch {
-      throw this.unavailable()
+      throw this.unconfirmed()
     }
   }
 
@@ -739,6 +943,17 @@ export class AsaasBillingProvider implements BillingProvider {
 
   private unavailable(): ServiceUnavailableError {
     return new ServiceUnavailableError(PROVIDER_UNAVAILABLE_MESSAGE)
+  }
+
+  private unconfirmed(): ServiceUnavailableError {
+    const failure = this.unavailable()
+    this.unconfirmedFailures.add(failure)
+
+    return failure
+  }
+
+  private isUnconfirmed(error: unknown): boolean {
+    return error instanceof Error && this.unconfirmedFailures.has(error)
   }
 
   private parseBody(text: string): JsonObject {
@@ -808,6 +1023,25 @@ export class AsaasBillingProvider implements BillingProvider {
     const date = match ? new Date(`${match[1]}T00:00:00.000Z`) : undefined
 
     return date && !Number.isNaN(date.getTime()) ? date : undefined
+  }
+
+  private readDueDate(payment: JsonObject): string {
+    return this.readString(payment, 'dueDate') ?? ''
+  }
+
+  private formatCalendarDate(date: Date): string {
+    return date.toISOString().slice(0, 10)
+  }
+
+  private formatPreviousDay(date: Date): string {
+    return this.formatCalendarDate(new Date(date.getTime() - DAY_IN_MILLISECONDS))
+  }
+
+  private findDayBeforeFirst(dueDates: readonly string[]): string | undefined {
+    const [first] = dueDates.filter(Boolean).sort()
+    const date = this.parseDateOnly(first)
+
+    return date ? this.formatPreviousDay(date) : undefined
   }
 
   private parseEventDate(value: unknown): Date {

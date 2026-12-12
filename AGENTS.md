@@ -50,6 +50,11 @@ visual validation tied to those designs. Drawing or changing frames follows the
   capturing the affected frames with `get_frame_screenshot`.
 - Draw a dialog as a standalone frame, never as a full page with a backdrop.
 
+Always update the Doop frames first. Before changing production code that alters what a
+screen or dialog shows (layout, text, state or message, including loading and error
+states and small copy changes), draw or edit the affected frames, without waiting to be
+asked. The steps below for product-behavior changes still apply before the frame edit.
+
 Before modifying a Doop frame, classify the request as either a visual-only change or a
 product-behavior change. A change to actors, permissions, workflow, states, validation,
 scope or business outcomes is a product-behavior change.

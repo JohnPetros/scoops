@@ -32,10 +32,11 @@ export type SubscriptionUpdate = Partial<
     | 'currentPeriodStartedAt'
     | 'currentPeriodEndsAt'
     | 'graceEndsAt'
-    | 'cancellationScheduledAt'
     | 'retentionEndsAt'
     | 'providerCustomerId'
     | 'providerSubscriptionId'
     | 'paymentMethod'
-  >
+  > & {
+    cancellationScheduledAt: Date | null
+  }
 >

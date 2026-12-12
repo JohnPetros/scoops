@@ -1,6 +1,6 @@
 import { SubscriptionStatus } from '@scoops/core/billing/domain/structures'
 import request from 'supertest'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BillingModuleFixture } from '@/billing/fixtures/billing-module-fixture'
 import { BetterAuthFixture } from '@/identity/fixtures/better-auth-fixture'
@@ -17,7 +17,10 @@ describe('Get Billing Access Controller [GET /subscriptions/access]', () => {
     fixture = await BillingModuleFixture.register(auth)
   })
 
-  beforeEach(async () => fixture.reset(auth))
+  beforeEach(async () => {
+    vi.restoreAllMocks()
+    await fixture.reset(auth)
+  })
   afterAll(async () => fixture?.close())
 
   function getAccess(sessionToken: string) {
@@ -62,6 +65,24 @@ describe('Get Billing Access Controller [GET /subscriptions/access]', () => {
 
     expect(response.status).toBe(200)
     expect(response.body).toEqual({ level: 'restricted', status: 'blocked' })
+  })
+
+  it.each([
+    ['2026-07-16T02:59:59.999Z', { level: 'full', status: 'cancellation-scheduled' }],
+    ['2026-07-16T03:00:00.000Z', { level: 'restricted', status: 'blocked' }],
+  ])('reads a cancelled cycle at %s', async (now, access) => {
+    vi.spyOn(fixture.datetimeProvider, 'now').mockReturnValue(new Date(now))
+    await fixture.seedActiveSubscription({
+      status: SubscriptionStatus.CancellationScheduled,
+      cancellationScheduledAt: new Date('2026-07-16T03:00:00.000Z'),
+    })
+
+    for (const sessionToken of [accounts.managerToken, accounts.operatorToken]) {
+      const response = await getAccess(sessionToken)
+
+      expect(response.status).toBe(200)
+      expect(response.body).toEqual(access)
+    }
   })
 
   it('reports a shop without a subscription as pending', async () => {

@@ -239,6 +239,20 @@
       "when": 1796686313490,
       "tag": "0033_billing_checkout",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796948531397,
+      "tag": "0034_billing_cancellation",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796994779027,
+      "tag": "0035_billing_change_lock",
+      "breakpoints": true
     }
   ]
 }

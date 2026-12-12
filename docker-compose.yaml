@@ -31,6 +31,7 @@ services:
     networks: [scoops]
 
   minio:
+    profiles: [storage]
     image: quay.io/minio/minio:latest
     container_name: scoops-minio
     restart: unless-stopped
@@ -51,6 +52,7 @@ services:
     networks: [scoops]
 
   minio-init:
+    profiles: [storage]
     image: quay.io/minio/mc:latest
     container_name: scoops-minio-init
     depends_on:

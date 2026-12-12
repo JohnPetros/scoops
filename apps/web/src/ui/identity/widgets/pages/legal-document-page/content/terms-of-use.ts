@@ -34,7 +34,7 @@ export const TERMS_OF_USE: LegalDocument = {
         'O plano Scoops Completo custa R$ 99,90 por mês, com impostos inclusos e sem outras taxas, e inclui usuários, produtos, pedidos e movimentações ilimitados. O teste gratuito dura 14 dias e não exige cartão de crédito. Esses limites comerciais não dispensam o uso regular da plataforma.',
         'Um Gerente contrata o plano na página Assinatura. Antes do pagamento, o resumo mostra o plano, o preço, a cobrança do dia, a recorrência mensal e os dados de faturamento, e pede o aceite destes Termos e da Política de Privacidade. O pagamento é feito por cartão de crédito ou Pix Automático em página segura do Asaas; o Scoops não recebe números de cartão, códigos de segurança nem credenciais bancárias.',
         'Contratar durante o teste cobra a primeira mensalidade no mesmo dia. A assinatura só é ativada quando o Asaas confirma o pagamento; a partir daí, os dias restantes do teste terminam e o ciclo mensal começa. As mensalidades seguintes vencem todo mês no mesmo dia: no cartão, são cobradas automaticamente; no Pix Automático, são debitadas conforme a autorização dada no aplicativo do banco e, sem essa autorização, chegam como Pix comum para pagamento a cada mês. Alterações de preço serão comunicadas previamente, respeitando a oferta contratada e a legislação aplicável.',
-        'Recursos de assinatura ainda em implementação, como cancelamento e reembolso pela interface, não devem ser considerados disponíveis apenas por constarem nesta minuta.',
+        'Recursos de assinatura ainda em implementação, como reembolso pela interface, não devem ser considerados disponíveis apenas por constarem nesta minuta.',
       ],
     },
     {

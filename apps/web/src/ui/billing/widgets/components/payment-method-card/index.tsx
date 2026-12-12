@@ -4,6 +4,7 @@ import {
 } from '@scoops/core/billing/domain/structures'
 
 import {
+  describeNoScheduledCharges,
   PAYMENT_METHOD_CARD_TITLE,
   PENDING_PAYMENT_COPY,
 } from '@/ui/billing/constants/billing-copy'
@@ -11,10 +12,11 @@ import {
   describePaymentMethod,
   PAYMENT_METHOD_PRESENTATION,
 } from '@/ui/billing/constants/payment-method-presentation'
+import { cn } from '@/ui/shared/lib/utils'
 import { Icon } from '@/ui/shared/widgets/components/icon'
 
 export type PaymentMethodCardProps =
-  | { state: 'active'; paymentMethod: PaymentMethodSnapshot }
+  | { state: 'active' | 'unscheduled'; paymentMethod: PaymentMethodSnapshot }
   | { state: 'pending'; paymentMethodType: PaymentMethodType }
 
 export const PaymentMethodCard = (props: PaymentMethodCardProps) => {
@@ -30,6 +32,14 @@ export const PaymentMethodCard = (props: PaymentMethodCardProps) => {
         hint: undefined,
       }
     : describePaymentMethod(props.paymentMethod)
+  const isUnscheduled = props.state === 'unscheduled'
+  // Only a card keeps its expiration beside the notice, and only on wide screens.
+  const cardDetail =
+    isUnscheduled && props.paymentMethod.type === PaymentMethodType.Card
+      ? detail
+      : undefined
+  const shownDetail = isUnscheduled ? describeNoScheduledCharges(cardDetail) : detail
+  const narrowDetail = cardDetail ? describeNoScheduledCharges() : undefined
 
   return (
     <section
@@ -46,10 +56,22 @@ export const PaymentMethodCard = (props: PaymentMethodCardProps) => {
           </span>
           <div className='flex min-w-0 flex-1 flex-col gap-[3px]'>
             <p className='text-[13px] font-extrabold text-foreground'>{title}</p>
-            {detail ? (
-              <p className='text-xs font-semibold text-muted-foreground'>{detail}</p>
+            {shownDetail ? (
+              <p
+                className={cn(
+                  'text-xs font-semibold text-muted-foreground',
+                  narrowDetail && 'hidden sm:block',
+                )}
+              >
+                {shownDetail}
+              </p>
             ) : null}
-            {hint ? (
+            {narrowDetail ? (
+              <p className='text-xs font-semibold text-muted-foreground sm:hidden'>
+                {narrowDetail}
+              </p>
+            ) : null}
+            {hint && !isUnscheduled ? (
               <p className='text-xs font-semibold text-muted-foreground'>{hint}</p>
             ) : null}
           </div>
