@@ -99,6 +99,8 @@ PRQ-03, PRQ-04, PRQ-06, and PRQ-08.
 - Promotion, demotion, inactivation, and reactivation in-product notifications must reach the
   affected user and every active Manager in the establishment, without duplicate delivery when the
   affected user is also a Manager.
+- A Scoops team alert must be sent by email only, to the team address set in configuration, and
+  never to establishment users.
 - Recipient selection must be retained with each in-product notification. A notification addressed
   to a user who is later inactive remains part of that user's permanent history and becomes
   accessible again after reactivation.
@@ -163,6 +165,9 @@ PRQ-09 when the defined channel includes an in-product notification.
 - The module must send or display billing receipts, NFS-e, billing communications for the financially
   responsible user, chargeback messages for Managers, and relevant fiscal and operational failure
   messages.
+- The module must send a Scoops team alert email for each new `Scoops Fiscal` early-access request
+  (Billing PRQ-21), with the establishment, the Manager's name and email, the request answers and
+  the commercial-access state.
 - Billing remains authoritative for the states, deadlines, documents, and recipients supplied by its
   business facts; Communication must not reproduce Billing rules.
 

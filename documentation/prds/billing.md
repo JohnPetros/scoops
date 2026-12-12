@@ -31,8 +31,9 @@ Billing only sells, enables and meters it through the `Scoops Fiscal` plan.
   usage-based charge.
 - **Trial:** 14 days free with all `Scoops Completo` features, without advance
   payment; invoicing requires a paid `Scoops Fiscal` subscription.
-- **Availability:** `Scoops Fiscal` is offered only after Tax invoicing is
-  available.
+- **Availability:** `Scoops Fiscal` is sold only after Tax invoicing is
+  available; until then it is shown as `Coming soon` with an early-access
+  request (PRQ-21).
 - **Payment methods:** credit card and Pix Automatic.
 - **Provider:** Asaas.
 
@@ -216,7 +217,7 @@ sales.
 availability of invoice issuance for the establishment's sales
 
 **Provides:** Authoritative commercial offer, plan prices, invoice quota and
-overage price to PRQ-02, PRQ-03, PRQ-04, PRQ-17, PRQ-19 and PRQ-20
+overage price to PRQ-02, PRQ-03, PRQ-04, PRQ-17, PRQ-19, PRQ-20 and PRQ-21
 
 #### Capabilities
 
@@ -240,9 +241,10 @@ overage price to PRQ-02, PRQ-03, PRQ-04, PRQ-17, PRQ-19 and PRQ-20
 - **Fees:** there should be no additional fees for implementation, membership,
   cancellation, user or payment method; the `Scoops Fiscal` invoice overage is
   the only usage-based charge.
-- **Availability:** `Scoops Fiscal` must not be offered, sold or upgraded to
-  until Tax invoice issuance is available; until then the offer contains only
-  `Scoops Completo`.
+- **Availability:** until Tax invoice issuance is available, `Scoops Fiscal`
+  must be shown as `Coming soon` with its planned price, quota and overage, must
+  not be sold or upgraded to, and offers only the early-access request of
+  PRQ-21; `Scoops Completo` remains the only plan that can be purchased.
 - **Adjustment:** a new price must be communicated at least 30 days after
   in advance and only applied to a renewal after that period.
 - **Dependency:** functional permissions of each module continue to be
@@ -255,8 +257,9 @@ overage price to PRQ-02, PRQ-03, PRQ-04, PRQ-17, PRQ-19 and PRQ-20
   absence of other fees, in one side-by-side comparison of at most two plans.
 - **Feedback:** any adjustment must show current value, new value and date of
   validity.
-- **Empty state:** while `Scoops Fiscal` is unavailable, present only
-  `Scoops Completo` without announcing a future plan.
+- **Coming soon:** while `Scoops Fiscal` is unavailable, present it with a
+  `Coming soon` label and `Request early access`, never with `Subscribe` or any
+  checkout action.
 - **Action blocked:** does not present annual selection, add-ons or customization of
   limits.
 - **Responsiveness:** the offer must remain readable from 320 px.
@@ -433,8 +436,8 @@ and chargeback state; PRQ-13 — retention and disposal state; PRQ-19 — curren
 plan
 
 **Provides:** Authoritative commercial-access state and current-plan
-entitlement to Identity, the MRP, PDV and Tax operational modules, and to PRQ-17
-and PRQ-19
+entitlement to Identity, the MRP, PDV and Tax operational modules, and to PRQ-17,
+PRQ-19 and PRQ-21
 
 #### Capabilities
 
@@ -953,7 +956,7 @@ authorship and history of administrative and autonomous commercial actions.
 
 **Consumes:** Identity — authenticated establishment, Manager and Operator
 profiles; authoritative actions and state transitions from PRQ-02 through
-PRQ-13, PRQ-19 and PRQ-20
+PRQ-13, PRQ-19, PRQ-20 and PRQ-21
 
 **Provides:** Authoritative Billing audit history
 
@@ -965,7 +968,7 @@ PRQ-13, PRQ-19 and PRQ-20
   charges, documents or actions.
 - **Audit:** register subscription, acceptance, registration change, change of
   payment, upgrade, scheduled and cancelled downgrade, cancellation, resumption,
-  reactivation and refund request.
+  reactivation, refund request and `Scoops Fiscal` early-access request.
 - **Details:** preserve action, responsible, moment, previous state, new
   status and relevant technical identifiers.
 - **Automatic events:** also record renewal, failure, blocking, deletion
@@ -1052,7 +1055,8 @@ Subscription experience.
 commercial offer; PRQ-05 — commercial-access state; PRQ-07 — payment-method
 state; PRQ-08 — cancellation actions; PRQ-09 — refund actions; PRQ-10 —
 financial history; PRQ-11 — NFS-e state; PRQ-19 — plan-change actions and
-state; PRQ-20 — invoice usage and estimated overage
+state; PRQ-20 — invoice usage and estimated overage; PRQ-21 — early-access
+request state
 
 #### Capabilities
 
@@ -1060,7 +1064,9 @@ state; PRQ-20 — invoice usage and estimated overage
   sidebar and be available only to Managers.
 - **Sections:** present summary of the plan, current status, next charge, form
   payment details, billing data, plan change, invoice usage for
-  `Scoops Fiscal`, history and cancellation as per the state.
+  `Scoops Fiscal`, history and cancellation as per the state; while
+  `Scoops Fiscal` is unavailable, the `Coming soon` card with its early-access
+  request state (PRQ-21).
 - **Contextual actions:** only display actions valid for the current state.
 - **Block:** Subscription and My Account must remain accessible when other modules are blocked.
 - **Accessibility:** comply with WCAG 2.2 level AA.
@@ -1094,7 +1100,7 @@ Billing metrics.
 **Actors:** System
 
 **Consumes:** Authoritative lifecycle events from PRQ-02, PRQ-04, PRQ-06,
-PRQ-08, PRQ-09, PRQ-13, PRQ-19 and PRQ-20
+PRQ-08, PRQ-09, PRQ-13, PRQ-19, PRQ-20 and PRQ-21
 
 #### Capabilities
 
@@ -1106,12 +1112,15 @@ PRQ-08, PRQ-09, PRQ-13, PRQ-19 and PRQ-20
   abandoned checkout, payment confirmed, payment failed, subscription
   canceled, undone cancellation, blocking, reactivation, refund, upgrade,
   downgrade scheduled, downgrade effective, quota milestone reached, overage
-  charged and deletion.
+  charged, `Scoops Fiscal` early access requested and deletion.
 - **Secondary metrics:** MRR, conversion during trial, time to subscribe,
   renewal failure, recovery on tolerance, voluntary churn, churn
   involuntary, use of card versus Pix, share of paying establishments on
   `Scoops Fiscal`, upgrade and downgrade rates, share of `Scoops Fiscal`
   establishments exceeding the quota and invoice-overage revenue.
+- **Demand validation:** while `Scoops Fiscal` is unavailable, measure the
+  share of establishments that request early access, by subscription state and
+  by request answers; the success target is set before the request is released.
 - **Privacy:** analytical events must not contain full CPF/CNPJ, email,
   card or bank details.
 - **Consistency:** financial metrics must reconcile with charges
@@ -1250,6 +1259,72 @@ PRQ-17 and PRQ-18
 
 ---
 
+### PRQ-21 — `Scoops Fiscal` Early-Access Request
+
+**Outcome:** Before invoicing exists, a Manager can tell Scoops that the
+establishment wants `Scoops Fiscal`, and Scoops records each request and alerts
+its team by email, so demand is validated before Tax is built.
+
+**Actors:** Manager, System
+
+**Consumes:** Identity — Manager profile and establishment; PRQ-01 — commercial
+offer and `Scoops Fiscal` availability; PRQ-05 — commercial-access state;
+Communication — team alert email delivery
+
+**Provides:** Authoritative early-access requests to PRQ-15, PRQ-17 and PRQ-18,
+and the team-alert fact to Communication
+
+#### Capabilities
+
+- **Availability:** the request exists only while `Scoops Fiscal` is shown as
+  `Coming soon` under PRQ-01.
+- **Where:** plan selection before checkout, during the trial and while
+  blocked, and the Subscription page of a paying subscription.
+- **Authorization:** only Managers can view or send the request; Operators
+  never see it, and the server enforces this.
+- **Questions:** the request asks whether the establishment issues NFC-e today
+  (`Yes, with another system`, `Yes, by hand`, `Not yet, but I need to` or
+  `Not sure`) and its monthly sales range (`Up to 500`, `501–1,000`,
+  `1,001–3,000` or `More than 3,000`), both required, and accepts an optional
+  WhatsApp phone number for contact and an optional comment.
+- **Record:** each request stores the establishment, the Manager, the answers,
+  the commercial-access state and the time.
+- **One per establishment:** an establishment has at most one open request; a
+  second attempt by any Manager shows the existing request with its date and
+  sender instead of creating another.
+- **No commercial effect:** sending a request never changes the plan, starts a
+  charge, reserves a price or grants invoicing. The `Scoops Fiscal` price is
+  shown as planned and may change before launch.
+- **Team alert:** every new request sends one email to a Scoops team address set
+  in configuration, with the establishment name, the Manager's name and email,
+  the answers and the commercial-access state. The request is saved only when
+  its alert has been initiated (Communication PRQ-08); delivery is then retried
+  without losing the request, and a duplicate submission never sends a second
+  alert.
+- **Privacy:** the phone number is used only to contact the establishment about
+  this request; it is never used for marketing or shown to other users.
+- **Launch:** when `Scoops Fiscal` becomes available, open requests are kept for
+  follow-up and the regular offer replaces the `Coming soon` card.
+
+#### Experience
+
+- **Interface:** the `Scoops Fiscal` card shows a `Coming soon` badge, the
+  planned price, the included features, the quota and the overage, and
+  `Request early access`.
+- **Dialog:** a short form states that it is a request, not a purchase, and
+  confirms with `Send request`.
+- **Feedback:** success shows `Request sent. We'll contact you soon.`, and the
+  card then shows `Request sent on <date>`; a failure keeps the answers for a
+  retry.
+- **Empty state:** with no request yet, the card offers `Request early access`.
+- **Action blocked:** prevent a duplicate submission while one is in progress.
+- **Responsiveness:** the card and dialog work from 320 px without horizontal
+  scrolling.
+- **Accessibility:** fields have labels, errors and the result are announced,
+  and `Coming soon` is exposed as text, not only by color.
+
+---
+
 ## 6. Product Dependency Graph
 
 An edge from A to B means B consumes a product capability or authoritative
@@ -1381,6 +1456,14 @@ flowchart LR
     R20 --> R15
     R20 --> R17
     R20 --> R18
+    Identity --> R21[PRQ-21]
+    R1 --> R21
+    R5 --> R21
+    Communication --> R21
+    R21 --> Communication
+    R21 --> R15
+    R21 --> R17
+    R21 --> R18
 ```
 
 ---
@@ -1401,8 +1484,9 @@ flowchart LR
 
 1. The Manager selects `Subscribe Now`.
 2. The system presents the offered plans and their conditions: `Scoops Completo`
-   at R$99.90/month and, once Tax invoicing is available, `Scoops Fiscal` at
-   R$199.90/month with 1,000 invoices per cycle.
+   at R$99.90/month and `Scoops Fiscal` at R$199.90/month with 1,000 invoices
+   per cycle; until Tax invoicing is available, `Scoops Fiscal` is `Coming soon`
+   and offers only `Request early access` (Journey Q).
 3. The Manager selects a plan, provides billing data and accepts current
    documents.
 4. The system creates the Asaas checkout and redirects the Manager.
@@ -1576,6 +1660,19 @@ flowchart LR
    - Success: the charge appears in the history with its detail and NFS-e.
    - Failure: the subscription enters `In tolerance` and follows Journey E.
 
+### Journey Q — Request early access to Scoops Fiscal
+
+1. While `Scoops Fiscal` is unavailable, a Manager opens plan selection or the
+   Subscription page and sees `Scoops Fiscal` marked `Coming soon`.
+2. The Manager selects `Request early access`.
+3. The Manager answers the questions and selects `Send request`:
+   - Success: the request is saved, the card shows `Request sent on <date>`,
+     and the Scoops team receives the alert email.
+   - Already sent: the card shows the existing request's date and sender.
+   - Failure: the answers are kept and the Manager can retry.
+4. The plan, charges and access stay unchanged.
+5. The journey ends.
+
 ---
 
 ## 8. Out of Scope
@@ -1640,8 +1737,16 @@ flowchart LR
   the end of the paid period without refund.
 - **Invoicing during the trial:** discarded because invoices are real tax
   documents and require the establishment's certificate.
-- **Selling or announcing `Scoops Fiscal` before Tax invoicing exists:**
-  discarded; the plan is offered only once invoicing is available.
+- **Selling `Scoops Fiscal` before Tax invoicing exists:** discarded; the plan
+  is sold only once invoicing is available.
+- **Previous rule — not announcing `Scoops Fiscal` before Tax invoicing
+  exists:** replaced by a `Coming soon` card with an early-access request
+  (PRQ-21), so demand is validated before Tax is built.
+- **A WhatsApp link to the founder's number as the request:** discarded because
+  unsent messages cannot be measured and it exposes a personal number; requests
+  are recorded in Scoops and alert the team by email.
+- **A request disguised as a purchase:** discarded because a Manager must never
+  believe they bought a plan that does not exist yet.
 - **Charging invoices issued before a first-payment refund:** discarded; the
   refund stays in full.
 - **Waiving a block for unpaid overage:** discarded; overage follows the same
