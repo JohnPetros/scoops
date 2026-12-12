@@ -13,7 +13,7 @@ type LoginFormValues = z.infer<typeof loginFormSchema>
 
 const LOGIN_DEFAULT_VALUES: LoginFormValues = import.meta.env.DEV
   ? {
-      identifier: 'manager.seed@scoops.com',
+      identifier: 'scoops.app.team+manager@gmail.com',
       password: '12345678',
     }
   : {
