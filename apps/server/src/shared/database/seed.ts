@@ -57,25 +57,25 @@ const SEED_PASSWORD = '12345678'
 const SEED_USERS = {
   manager: {
     id: '3d2396d2-b747-45cb-bb4a-89b25ed6b457',
-    email: 'manager.seed@scoops.com',
+    email: 'scoops.app.team+manager@gmail.com',
     name: 'Scoops Manager',
     profile: UserProfile.Manager,
   },
   operator: {
     id: '6fe71e88-eedc-44f8-aae5-3439b5495e8f',
-    email: 'operator.seed@scoops.com',
+    email: 'scoops.app.team+operator@gmail.com',
     name: 'Scoops Operator',
     profile: UserProfile.Operator,
   },
   blockedManager: {
     id: '9a0c4c1e-5d0a-4b7e-9d2f-1f6a3c8b2e41',
-    email: 'manager.blocked@scoops.com',
+    email: 'scoops.app.team+manager.blocked@gmail.com',
     name: 'Scoops Blocked Manager',
     profile: UserProfile.Manager,
   },
   blockedOperator: {
     id: 'c3f7a9d2-2b6e-4f18-8a54-7e0d1b9c6a35',
-    email: 'operator.blocked@scoops.com',
+    email: 'scoops.app.team+operator.blocked@gmail.com',
     name: 'Scoops Blocked Operator',
     profile: UserProfile.Operator,
   },
